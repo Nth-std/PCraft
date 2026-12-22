@@ -1,0 +1,7 @@
+# build artifacts
+privacycraft/release/
+*.zip
+.DS_Store
+
+# unrelated local notes
+privacycraft/plans/

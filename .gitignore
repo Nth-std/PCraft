@@ -5,3 +5,6 @@ privacycraft/release/
 
 # unrelated local notes
 privacycraft/plans/
+
+# Horizon-бинарники (162МБ) — только в release-архиве, не в git
+pcraft-swift/engine/horizon/

@@ -25,12 +25,12 @@ The download & launch engine is written in Java and runs headlessly inside the a
 | | |
 |---|---|
 | macOS | 27.0 or newer (Apple Silicon) |
-| Java | 21+ (e.g. [Eclipse Temurin 21](https://adoptium.net/temurin/releases/?version=21)) |
+| Java | 21+ for 1.21.1; **not required for the Rust edition** (engine itself compiles for Java 17+) |
 | Disk | ~1 GB for game files on first run |
 
 ## Install
 
-1. Grab `PCraft-2.1.0-mac.zip` from [Releases](../../releases).
+1. Grab `PCraft-2.2.0-mac.zip` from [Releases](../../releases).
 2. Unzip and drag **PCraft.app** into **/Applications**.
 3. Enter your nickname, pick a version, hit **Play**.
 
@@ -43,6 +43,9 @@ The download & launch engine is written in Java and runs headlessly inside the a
 ```bash
 cd privacycraft
 bash build.sh          # produces release/PrivacyCraft.jar + .icns
+```
+
+> Horizon binaries (162 MB) are **not stored in git** — they ship inside the release zip. Building locally without them still works: `build_pcraft.sh` just skips bundling, and on first Rust launch the engine downloads the signed binaries instead (see the Rust edition section).
 ```
 
 **macOS app** (Xcode 27 / Swift 6.4, macOS 27 SDK):
@@ -76,6 +79,19 @@ Stored in `~/.privacraft/config.json`:
 | `extraArgs` | extra JVM arguments for the game |
 | `language` | `ru` / `en` / `es` (empty = follow system) |
 
+
+## Rust edition (Horizon, 26.3) — auto-download
+
+Third card in the UI: **26.3 · Rust**. The native client is installed as `Minecraft`, so the window and the menu bar just say Minecraft. On first launch PCraft itself downloads and verifies:
+
+1. **Bundled binaries** (`horizon-client`, `horizon-prepare`) shipped inside `PCraft.app` and verified by pinned SHA-256 — **no connection to Horizon or GitHub at runtime**. As a fallback only, `PCRAFT_HORIZON_MIRROR` can point to a self-hosted mirror of `horizon-macos-arm64.zip` + `SHA256SUMS` + `SHA256SUMS.sig` (still verified with Horizon's embedded Ed25519 keys).
+2. Minecraft 26.3 client/server jars, version JSON, assets and libraries from official Mojang endpoints, verified against SHA-1 pinned in `research-lock.json` (reuses the `~/.privacraft` cache).
+3. Runs `horizon-prepare assemble` + `sounds` with the bundled `horizon-facts-26.3.zip` — **no Java at any stage of the Rust edition** — then starts the native client directly — no JVM in the running game.
+
+Your nickname is passed via `--name` (Horizon's built-in offline mode); data lives in `~/.privacraft/horizon`, `.minecraft` is untouched. Telemetry and the "I'm playing" ping are disabled (`HORIZON_TELEMETRY_URL=off`, `HORIZON_NO_HEARTBEAT=1`).
+
+Horizon is licensed **GNU LGPL-3.0-or-later** — see [LICENSE-Horizon](LICENSE-Horizon) (the same file ships inside `PCraft.app` at `Resources/engine/horizon/LICENSE`). PCraft's own code stays MIT. Not an official Horizon or Minecraft product.
+
 ## Privacy
 
 The launcher talks **only** to official endpoints over plain HTTPS and sends nothing anywhere:
@@ -95,20 +111,20 @@ whose owners permit it.
 
 ## License
 
-[MIT](privacycraft/LICENSE)
+PCraft — [MIT](LICENSE). The bundled Horizon Rust client — [GNU LGPL-3.0-or-later](LICENSE-Horizon).
 
 ---
 
 <a name="русский"></a>
 ## Русский
 
-**PCraft** — нативный macOS-лаунчер Minecraft 1.21.1 (обычная и Fabric) с интерфейсом на настоящем системном стекле (Liquid Glass). Без телеметрии, рекламы и аккаунтов: офлайн-ник, все файлы качаются только с официальных серверов Mojang/Fabric и проверяются по SHA-1. Языки: русский, английский, испанский — переключаются в Настройках.
+**PCraft** — нативный macOS-лаунчер Minecraft (1.21.1: обычная и Fabric, плюс 26.3 на Rust — нативный клиент, Java не нужна) с интерфейсом на настоящем системном стекле (Liquid Glass). Без телеметрии, рекламы и аккаунтов: офлайн-ник, все файлы качаются только с официальных серверов Mojang/Fabric и проверяются по SHA-1. Языки: русский, английский, испанский — переключаются в Настройках.
 
-Установка: скачайте `PCraft-2.1.0-mac.zip` из [Releases](../../releases), перетащите **PCraft.app** в /Applications, нужна Java 21+. Все данные — в `~/.privacraft`, ванильная папка `.minecraft` не трогается.
+Установка: скачайте `PCraft-2.2.0-mac.zip` из [Releases](../../releases), перетащите **PCraft.app** в /Applications, Java 21+ нужна только для 1.21.1; Rust-версия (Horizon, LGPL-3.0) работает без Java. Все данные — в `~/.privacraft`, ванильная папка `.minecraft` не трогается.
 
 <a name="español"></a>
 ## Español
 
-**PCraft** es un launcher nativo de Minecraft 1.21.1 (estándar y Fabric) para macOS con interfaz de cristal líquido (Liquid Glass). Sin telemetría, sin anuncios, sin cuentas: apodo sin conexión, todos los archivos se descargan solo de los servidores oficiales de Mojang/Fabric y se verifican con SHA-1. Idiomas: ruso, inglés y español, se cambian en Ajustes.
+**PCraft** es un launcher nativo de Minecraft (1.21.1: estándar y Fabric, más 26.3 en Rust — cliente nativo, sin Java) para macOS con interfaz de cristal líquido (Liquid Glass). Sin telemetría, sin anuncios, sin cuentas: apodo sin conexión, todos los archivos se descargan solo de los servidores oficiales de Mojang/Fabric y se verifican con SHA-1. Idiomas: ruso, inglés y español, se cambian en Ajustes.
 
-Instalación: descarga `PCraft-2.1.0-mac.zip` en [Releases](../../releases), arrastra **PCraft.app** a /Applications; se necesita Java 21+. Todos los datos viven en `~/.privacraft`.
+Instalación: descarga `PCraft-2.2.0-mac.zip` en [Releases](../../releases), arrastra **PCraft.app** a /Applications; se necesita Java 21+ solo para 1.21.1; la versión Rust (Horizon, LGPL-3.0) funciona sin Java. Todos los datos viven en `~/.privacraft`.

@@ -70,6 +70,11 @@ public final class Main {
             }
         };
         try {
+            if ("rust-prepare".equals(profile)) {
+                Horizon.prepare(ui, cfg);
+                System.out.println("PC_PREPARED");
+                return;
+            }
             Game.Plan plan = Game.prepare(profile, cfg, ui);
             Process p = Game.launch(plan, ui);
             System.out.println("PC_LAUNCHED");

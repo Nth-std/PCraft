@@ -134,6 +134,10 @@ enum L10n {
             "card.vanilla.subtitle": "Официальная версия Mojang (release)",
             "card.fabric.title": "1.21.1 · Fabric",
             "card.fabric.subtitle": "Загрузчик модов Fabric · папка mods",
+            "card.rust.title": "26.3 · Rust",
+            "card.rust.subtitle": "Нативный Rust-клиент · без Java",
+            "card.rust.badge": "Rust • beta",
+            "err.rust": "Не удалось подготовить Rust-клиент Horizon",
             "alert.title": "Не удалось запустить игру", "alert.ok": "Понятно",
             "err.nick": "Ник должен быть 3–16 символов: A–Z, 0–9 и «_»",
             "err.java": "Java 21+ не найдена. Установите Temurin 21 (adoptium.net) или укажите путь в настройках.",
@@ -159,6 +163,10 @@ enum L10n {
             "card.vanilla.subtitle": "Official Mojang release",
             "card.fabric.title": "1.21.1 · Fabric",
             "card.fabric.subtitle": "Fabric mod loader · mods folder",
+            "card.rust.title": "26.3 · Rust",
+            "card.rust.subtitle": "Native Rust client · no Java",
+            "card.rust.badge": "Rust • beta",
+            "err.rust": "Could not prepare the Horizon Rust client",
             "alert.title": "Could not launch the game", "alert.ok": "OK",
             "err.nick": "Nickname must be 3–16 characters: A–Z, 0–9 and “_”",
             "err.java": "Java 21+ not found. Install Temurin 21 (adoptium.net) or set the path in Settings.",
@@ -184,6 +192,10 @@ enum L10n {
             "card.vanilla.subtitle": "Versión oficial de Mojang (release)",
             "card.fabric.title": "1.21.1 · Fabric",
             "card.fabric.subtitle": "Cargador de mods Fabric · carpeta mods",
+            "card.rust.title": "26.3 · Rust",
+            "card.rust.subtitle": "Cliente Rust nativo · sin Java",
+            "card.rust.badge": "Rust • beta",
+            "err.rust": "No se pudo preparar el cliente Rust de Horizon",
             "alert.title": "No se pudo iniciar el juego", "alert.ok": "Entendido",
             "err.nick": "El apodo debe tener 3–16 caracteres: A–Z, 0–9 y «_»",
             "err.java": "Java 21+ no encontrada. Instala Temurin 21 (adoptium.net) o indica la ruta en Ajustes.",
@@ -219,7 +231,7 @@ final class LaunchModel: ObservableObject {
     init() {
         let c = PCConfig.load()
         nickname = c.nickname
-        profile = (c.profile == "vanilla" || c.profile == "fabric") ? c.profile : "fabric"
+        profile = ["vanilla", "fabric", "rust"].contains(c.profile) ? c.profile : "fabric"
         language = AppLanguage(rawValue: c.language)
             ?? Locale.preferredLanguages.map { String($0.prefix(2)) }
                 .lazy.compactMap(AppLanguage.init(rawValue:)).first
@@ -257,6 +269,11 @@ final class LaunchModel: ObservableObject {
         progress = 0
         status = L10n.tr("status.preparing")
 
+        if profile == "rust" {
+            prepareHorizonThenLaunch(nick: nick)
+            return
+        }
+
         guard let java = LaunchModel.locateJava(custom: PCConfig.load().javaPath) else {
             phase = .failed(L10n.tr("err.java"))
             return
@@ -267,6 +284,114 @@ final class LaunchModel: ObservableObject {
         p.arguments = ["--exec", "java", "-cp",
                        engineDir.appendingPathComponent("PrivacyCraft.jar").path,
                        "privacraft.Main", "--headless", profile]
+        start(p)
+    }
+
+    /// Rust-профиль: при первом запуске качает/проверяет всё через Java-движок
+    /// (`--headless rust-prepare`), затем запускает нативный бинарник напрямую — без Java в игре.
+    private func prepareHorizonThenLaunch(nick: String) {
+        phase = .preparing
+        progress = 0
+        status = L10n.tr("status.preparing")
+
+        let home = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".privacraft/horizon", isDirectory: true)
+        let bin = home.appendingPathComponent("bin/Minecraft")
+        let ready = home.appendingPathComponent(".prepared")
+
+        var resDir: ObjCBool = false
+        let hasRes = FileManager.default.fileExists(atPath: home.appendingPathComponent("resources").path, isDirectory: &resDir) && resDir.boolValue
+        if FileManager.default.isExecutableFile(atPath: bin.path)
+            && FileManager.default.isReadableFile(atPath: ready.path)
+            && hasRes {
+            startHorizon(bin: bin, nick: nick, home: home)
+            return
+        }
+        guard let java = LaunchModel.locateJava(custom: PCConfig.load().javaPath) else {
+            phase = .failed(L10n.tr("err.java"))
+            return
+        }
+        let p = Process()
+        p.executableURL = java
+        p.arguments = ["--exec", "java", "-cp",
+                       engineDir.appendingPathComponent("PrivacyCraft.jar").path,
+                       "privacraft.Main", "--headless", "rust-prepare"]
+        // Встроенные в .app бинарники Horizon: ни одного обращения к их серверам.
+        p.environment = ProcessInfo.processInfo.environment.merging(
+            ["PCRAFT_HORIZON_BUNDLE": Bundle.main.resourceURL!
+                .appendingPathComponent("engine/horizon").path]) { _, new in new }
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = out
+        self.process = p
+        let lb = LineBuffer { [weak self] line in
+            Task { @MainActor in self?.handlePrepareLine(line) }
+        }
+        out.fileHandleForReading.readabilityHandler = { fh in
+            let d = fh.availableData
+            if d.isEmpty { fh.readabilityHandler = nil; return }
+            lb.feed(d)
+        }
+        do {
+            try p.run()
+        } catch {
+            phase = .failed(L10n.trf("err.run", error.localizedDescription))
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            p.waitUntilExit()
+            let code = p.terminationStatus
+            Task { @MainActor in
+                self.process = nil
+                guard self.busy else { return }
+                if code != 0 {
+                    self.phase = .failed(L10n.tr("err.rust"))
+                    self.status = "Ошибка запуска"
+                    return
+                }
+                if FileManager.default.isExecutableFile(atPath: bin.path) {
+                    self.startHorizon(bin: bin, nick: nick, home: home)
+                } else {
+                    self.phase = .failed(L10n.tr("err.rust"))
+                }
+            }
+        }
+    }
+
+    private func handlePrepareLine(_ raw: String) {
+        guard busy else { return }
+        if raw.hasPrefix("PC_PROGRESS ") {
+            let parts = raw.dropFirst("PC_PROGRESS ".count).split(separator: " ", maxSplits: 1)
+            if let pct = Double(parts.first ?? "") {
+                progress = min(100, pct)
+                if parts.count > 1 { status = L10n.engine(String(parts[1])) }
+            }
+        } else if raw.hasPrefix("PC_ERROR") {
+            phase = .failed(String(raw.dropFirst("PC_ERROR ".count)))
+            status = "Ошибка запуска"
+        }
+    }
+
+    private func startHorizon(bin: URL, nick: String, home: URL) {
+        let gameDir = home.appendingPathComponent("game", isDirectory: true)
+        let resources = home.appendingPathComponent("resources", isDirectory: true)
+        try? FileManager.default.createDirectory(at: gameDir, withIntermediateDirectories: true)
+        let p = Process()
+        p.executableURL = bin
+        var args = ["--name", nick, "--game-dir", gameDir.path, "--home", home.path]
+        var resDir2: ObjCBool = false
+        if FileManager.default.fileExists(atPath: resources.path, isDirectory: &resDir2) && resDir2.boolValue {
+            args.append(contentsOf: ["--resources", resources.path])
+        }
+        p.arguments = args
+        var env = ProcessInfo.processInfo.environment
+        env["HORIZON_TELEMETRY_URL"] = "off"
+        env["HORIZON_NO_HEARTBEAT"] = "1"
+        p.environment = env
+        start(p, isHorizon: true)
+    }
+
+    private func start(_ p: Process, isHorizon: Bool = false) {
         let out = Pipe()
         let err = Pipe()
         p.standardOutput = out
@@ -278,6 +403,11 @@ final class LaunchModel: ObservableObject {
                 if self.phase == .preparing {
                     self.phase = .failed(L10n.trf("err.engine", String(proc.terminationStatus)))
                     self.status = "Ошибка запуска"
+                } else if isHorizon {
+                    let code = Int(proc.terminationStatus)
+                    self.phase = .done(code)
+                    self.progress = 0
+                    self.status = code == 0 ? "Игра закрыта" : "Игра завершилась с кодом \(code)"
                 }
             }
         }
@@ -286,11 +416,25 @@ final class LaunchModel: ObservableObject {
         let lb = LineBuffer { [weak self] line in
             Task { @MainActor in self?.handleEngineLine(line) }
         }
-        out.fileHandleForReading.readabilityHandler = { fh in lb.feed(fh.availableData) }
-        err.fileHandleForReading.readabilityHandler = { _ in }
+        out.fileHandleForReading.readabilityHandler = { fh in
+            let d = fh.availableData
+            if d.isEmpty { fh.readabilityHandler = nil; return }
+            lb.feed(d)
+        }
+        err.fileHandleForReading.readabilityHandler = { fh in
+            if fh.availableData.isEmpty { fh.readabilityHandler = nil }
+        }
 
         do {
             try p.run()
+            if isHorizon {
+                phase = .running
+                progress = 100
+                status = L10n.tr("running")
+                if PCConfig.load().minimizeOnLaunch {
+                    NSApp.windows.first?.miniaturize(nil)
+                }
+            }
         } catch {
             phase = .failed(L10n.trf("err.run", error.localizedDescription))
             status = "Ошибка запуска"
@@ -538,10 +682,13 @@ struct RootView: View {
                         subtitle: L10n.tr("card.vanilla.subtitle"))
             versionCard(id: "fabric", title: L10n.tr("card.fabric.title"),
                         subtitle: L10n.tr("card.fabric.subtitle"))
+            versionCard(id: "rust", title: L10n.tr("card.rust.title"),
+                        subtitle: L10n.tr("card.rust.subtitle"),
+                        badge: L10n.tr("card.rust.badge"))
         }
     }
 
-    private func versionCard(id: String, title: String, subtitle: String) -> some View {
+    private func versionCard(id: String, title: String, subtitle: String, badge: String? = nil) -> some View {
         let selected = model.profile == id
         return Button {
             model.profile = id
@@ -549,9 +696,26 @@ struct RootView: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        if let badge {
+                            Text(badge)
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3)
+                                .background(
+                                    LinearGradient(
+                                        colors: [Color(red: 0.56, green: 0.36, blue: 0.96),
+                                                 Color(red: 0.95, green: 0.38, blue: 0.68)],
+                                        startPoint: .leading, endPoint: .trailing
+                                    ),
+                                    in: Capsule()
+                                )
+                        }
+                    }
                     Text(subtitle)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)

@@ -6,7 +6,7 @@ English · [Русский](#русский) · [Español](#español)
 
 ![PCraft](docs/screenshot.png)
 
-PCraft is a small, privacy-friendly launcher for Minecraft **1.21.1** (vanilla and Fabric).
+PCraft is a small, privacy-friendly launcher for Minecraft **1.21.1** (vanilla and Fabric) — and for **26.3 on Rust**: the third version card runs a native Rust client, so that edition needs no Java at all.
 The interface is built with SwiftUI and [NSGlassEffectView](https://developer.apple.com/documentation/appkit/nsglasseffectview) — real system glass, not a bitmap imitation.
 The download & launch engine is written in Java and runs headlessly inside the app bundle.
 
@@ -15,6 +15,7 @@ The download & launch engine is written in Java and runs headlessly inside the a
 - 🪟 **Liquid Glass UI** — native macOS 27 glass materials, no telemetry, no ads, no logos on screen
 - 🌍 **RU / EN / ES localization** — switch in Settings → Language
 - 🎮 **Vanilla & Fabric** profiles for Minecraft 1.21.1
+- 🦀 **Rust edition 26.3** — a native client, zero Java in the game; sounds, textures and the world generator work out of the box
 - 👤 **Offline nickname** — play on servers with `online-mode=false`
 - ⚙️ **Settings**: game memory, Java path, extra JVM arguments, minimize-on-launch
 - 🔒 All files are downloaded **only from official Mojang and Fabric servers** and verified by SHA-1
@@ -30,7 +31,7 @@ The download & launch engine is written in Java and runs headlessly inside the a
 
 ## Install
 
-1. Grab `PCraft-2.2.0-mac.zip` from [Releases](../../releases).
+1. Grab `PCraft-2.2.1-mac.zip` from [Releases](../../releases).
 2. Unzip and drag **PCraft.app** into **/Applications**.
 3. Enter your nickname, pick a version, hit **Play**.
 
@@ -118,13 +119,13 @@ PCraft — [MIT](LICENSE). The bundled Horizon Rust client — [GNU LGPL-3.0-or-
 <a name="русский"></a>
 ## Русский
 
-**PCraft** — нативный macOS-лаунчер Minecraft (1.21.1: обычная и Fabric, плюс 26.3 на Rust — нативный клиент, Java не нужна) с интерфейсом на настоящем системном стекле (Liquid Glass). Без телеметрии, рекламы и аккаунтов: офлайн-ник, все файлы качаются только с официальных серверов Mojang/Fabric и проверяются по SHA-1. Языки: русский, английский, испанский — переключаются в Настройках.
+**PCraft** — нативный macOS-лаунчер Minecraft: 1.21.1 (обычная и Fabric) и 26.3 на нативном Rust-клиенте — для Rust-версии Java не нужна вообще. Интерфейс — настоящее системное стекло (Liquid Glass). Без телеметрии, рекламы и аккаунтов: офлайн-ник, все файлы качаются только с официальных серверов Mojang/Fabric и проверяются по SHA-1. Языки: русский, английский, испанский — переключаются в Настройках.
 
-Установка: скачайте `PCraft-2.2.0-mac.zip` из [Releases](../../releases), перетащите **PCraft.app** в /Applications, Java 21+ нужна только для 1.21.1; Rust-версия (Horizon, LGPL-3.0) работает без Java. Все данные — в `~/.privacraft`, ванильная папка `.minecraft` не трогается.
+Установка: скачайте `PCraft-2.2.1-mac.zip` из [Releases](../../releases), перетащите **PCraft.app** в /Applications, Java 21+ нужна только для 1.21.1; Rust-версия (Horizon, LGPL-3.0) работает без Java. Все данные — в `~/.privacraft`, ванильная папка `.minecraft` не трогается.
 
 <a name="español"></a>
 ## Español
 
 **PCraft** es un launcher nativo de Minecraft (1.21.1: estándar y Fabric, más 26.3 en Rust — cliente nativo, sin Java) para macOS con interfaz de cristal líquido (Liquid Glass). Sin telemetría, sin anuncios, sin cuentas: apodo sin conexión, todos los archivos se descargan solo de los servidores oficiales de Mojang/Fabric y se verifican con SHA-1. Idiomas: ruso, inglés y español, se cambian en Ajustes.
 
-Instalación: descarga `PCraft-2.2.0-mac.zip` en [Releases](../../releases), arrastra **PCraft.app** a /Applications; se necesita Java 21+ solo para 1.21.1; la versión Rust (Horizon, LGPL-3.0) funciona sin Java. Todos los datos viven en `~/.privacraft`.
+Instalación: descarga `PCraft-2.2.1-mac.zip` en [Releases](../../releases), arrastra **PCraft.app** a /Applications; se necesita Java 21+ solo para 1.21.1; la versión Rust (Horizon, LGPL-3.0) funciona sin Java. Todos los datos viven en `~/.privacraft`.

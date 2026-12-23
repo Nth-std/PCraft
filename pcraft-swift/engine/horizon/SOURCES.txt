@@ -1,0 +1,23 @@
+Third-party component: Horizon (horizon-client, horizon-prepare, computed facts)
+Build: nightly release 2026-12-20, macOS arm64
+Upstream source: https://github.com/horizon-rust/horizon/tree/main
+License: GNU LGPL v3 (LICENSE-LGPL-3.0), upstream release LICENSE also included
+
+PCraft bundles these binaries and the freshly computed horizon-facts-26.3.zip so
+the Rust edition needs no connection to Horizon servers and no Java at all
+(assemble + sounds run without a JVM).
+
+Pinned SHA-256:
+  horizon-client         fda9ae6cbf54e746adfe39be20944b744c76409f583a3932a808ae6bcadb3d0d
+  horizon-prepare        f55b1d66aab847a2c13b0e1333b0ab6e6e5b1dc8f70e91b464f5348bdf48c80b
+  horizon-facts-26.3.zip b5ae90116948893c2b4fd55126c5316d1bf172f40627f2789e5a8a1a462e2dcb
+
+Optional fallback mirror (PCRAFT_HORIZON_MIRROR) is accepted only with a valid
+Ed25519 release signature and SHA-256 match.
+
+PCraft addition (not part of the upstream release):
+  libTitleFix.dylib      9532f04f34e3582383570f7313e86f302dd503794649cec86ed0c94cb53162d5
+                         Tiny ObjC dylib (MIT, built from PCraft scripts/libtitlefix.m) that
+                         renames the game window title "Horizon" to "Minecraft" via a
+                         -[NSWindow setTitle:] hook. Injected by the launcher with
+                         DYLD_INSERT_LIBRARIES; the upstream binaries stay untouched.

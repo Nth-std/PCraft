@@ -31,8 +31,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>PCraft</string>
     <key>CFBundleDisplayName</key><string>PCraft</string>
     <key>CFBundleIdentifier</key><string>ru.privacraft.pcraft</string>
-    <key>CFBundleVersion</key><string>2.2.0</string>
-    <key>CFBundleShortVersionString</key><string>2.2.0</string>
+    <key>CFBundleVersion</key><string>2.2.1</string>
+    <key>CFBundleShortVersionString</key><string>2.2.1</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>PCraft</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>

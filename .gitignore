@@ -6,5 +6,9 @@ privacycraft/release/
 # unrelated local notes
 privacycraft/plans/
 
-# Horizon-бинарники (162МБ) — только в release-архиве, не в git
-pcraft-swift/engine/horizon/
+# Horizon-бинарники (162МБ) — только в release-архиве, не в git;
+# исходники хука окна, лицензия и список источников остаются в git
+pcraft-swift/engine/horizon/*
+!pcraft-swift/engine/horizon/SOURCES.txt
+!pcraft-swift/engine/horizon/LICENSE
+!pcraft-swift/engine/horizon/libTitleFix.dylib

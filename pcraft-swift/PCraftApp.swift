@@ -387,6 +387,11 @@ final class LaunchModel: ObservableObject {
         var env = ProcessInfo.processInfo.environment
         env["HORIZON_TELEMETRY_URL"] = "off"
         env["HORIZON_NO_HEARTBEAT"] = "1"
+        // Заголовок окна: подменяем "Horizon" на "Minecraft" лёгким хуком setTitle:
+        let fixLib = Bundle.main.resourceURL!.appendingPathComponent("engine/horizon/libTitleFix.dylib").path
+        if FileManager.default.fileExists(atPath: fixLib) {
+            env["DYLD_INSERT_LIBRARIES"] = fixLib
+        }
         p.environment = env
         start(p, isHorizon: true)
     }

@@ -92,7 +92,7 @@ public final class Horizon {
                     && same(src.resolve(FACTS_NAME), FACTS_SHA256)) {
                 ui.progress(5, "Устанавливаю встроенный Rust-клиент…");
                 Files.createDirectories(BIN);
-                for (String name : new String[]{"horizon-prepare", "research-lock.json", FACTS_NAME}) {
+                for (String name : new String[]{"horizon-prepare", "research-lock.json", FACTS_NAME, "libTitleFix.dylib"}) {
                     Files.copy(src.resolve(name), BIN.resolve(name), StandardCopyOption.REPLACE_EXISTING);
                 }
                 // под именем Minecraft — оно становится именем окна и приложения
@@ -364,6 +364,8 @@ public final class Horizon {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.environment().put("HORIZON_TELEMETRY_URL", "off");
         pb.environment().put("HORIZON_NO_HEARTBEAT", "1");
+        java.nio.file.Path fixLib = BIN.resolve("libTitleFix.dylib");
+        if (Files.isRegularFile(fixLib)) pb.environment().put("DYLD_INSERT_LIBRARIES", fixLib.toString());
         return pb.start();
     }
 }

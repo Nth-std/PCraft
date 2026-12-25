@@ -772,7 +772,7 @@ struct RootView: View {
                 Text("PCraft")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
-                Text(headerSubtitle)
+                Text("Minecraft")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -791,12 +791,6 @@ struct RootView: View {
             .help(L10n.tr("set.title"))
         }
         .gesture(WindowDragGesture())
-    }
-
-    private var headerSubtitle: String {
-        if model.profile == "rust" { return "Minecraft 26.3 · Rust" }
-        let v = model.profile == "fabric" ? model.fabricVersion : model.vanillaVersion
-        return v.isEmpty ? "Minecraft" : "Minecraft \(v)"
     }
 
     private var nickField: some View {

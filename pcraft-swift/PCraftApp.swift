@@ -301,9 +301,13 @@ final class LaunchModel: ObservableObject {
 
         var resDir: ObjCBool = false
         let hasRes = FileManager.default.fileExists(atPath: home.appendingPathComponent("resources").path, isDirectory: &resDir) && resDir.boolValue
+        ensureGpuDiag(home: home)
         if FileManager.default.isExecutableFile(atPath: bin.path)
             && FileManager.default.isReadableFile(atPath: ready.path)
-            && hasRes {
+            && hasRes
+            // Самолечение: дешёвая проверка ресурсов (~мс); провал -> пере-сборка ниже.
+            && horizonResourcesOk(prepare: engineDir.appendingPathComponent("horizon/horizon-prepare").path,
+                                  out: home.appendingPathComponent("resources").path) {
             startHorizon(bin: bin, nick: nick, home: home)
             return
         }
@@ -369,6 +373,38 @@ final class LaunchModel: ObservableObject {
         } else if raw.hasPrefix("PC_ERROR") {
             phase = .failed(String(raw.dropFirst("PC_ERROR ".count)))
             status = "Ошибка запуска"
+        }
+    }
+
+    /// Дешёвая проверка целостности ресурсов Horizon: файлы на месте и актуальны (~мс, без Java).
+    private func horizonResourcesOk(prepare: String, out: String) -> Bool {
+        guard FileManager.default.isExecutableFile(atPath: prepare) else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: prepare)
+        p.arguments = ["--check", "--output", out]
+        p.standardOutput = Pipe()
+        p.standardError = Pipe()
+        do { try p.run() } catch { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
+    }
+
+    /// Сохраняем GPU-диагностику машины (для поддержки при артефактах рендера).
+    private func ensureGpuDiag(home: URL) {
+        let dest = home.appendingPathComponent("gpu-diag.json")
+        guard !FileManager.default.fileExists(atPath: dest.path) else { return }
+        DispatchQueue.global(qos: .utility).async {
+            let bin = engineDir.appendingPathComponent("horizon/horizon-client")
+            guard FileManager.default.isExecutableFile(atPath: bin.path) else { return }
+            let p = Process()
+            p.executableURL = bin
+            p.arguments = ["--gpu-diag"]
+            let out = Pipe()
+            p.standardOutput = out
+            p.standardError = Pipe()
+            try? p.run()
+            let d = out.fileHandleForReading.readDataToEndOfFile()
+            try? d.write(to: dest)
         }
     }
 

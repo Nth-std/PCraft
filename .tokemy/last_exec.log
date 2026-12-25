@@ -1,0 +1,30 @@
+90:enum L10n {
+143:            "err.java": "Java 21+ не найдена. Установите Temurin 21 (adoptium.net) или укажите путь в настройках.",
+146:            "set.title": "Настройки",
+172:            "err.java": "Java 21+ not found. Install Temurin 21 (adoptium.net) or set the path in Settings.",
+175:            "set.title": "Settings",
+226:    @Published var showSettings = false
+260:            phase = .failed(L10n.tr("err.nick"))
+270:        status = L10n.tr("status.preparing")
+278:            phase = .failed(L10n.tr("err.java"))
+295:        status = L10n.tr("status.preparing")
+311:            phase = .failed(L10n.tr("err.java"))
+338:            phase = .failed(L10n.trf("err.run", error.localizedDescription))
+348:                    self.phase = .failed(L10n.tr("err.rust"))
+355:                    self.phase = .failed(L10n.tr("err.rust"))
+409:                    self.phase = .failed(L10n.trf("err.engine", String(proc.terminationStatus)))
+438:                status = L10n.tr("running")
+444:            phase = .failed(L10n.trf("err.run", error.localizedDescription))
+461:            status = L10n.tr("running")
+608:        .sheet(isPresented: $model.showSettings) {
+609:            SettingsView(model: model)
+627:            section(L10n.tr("section.player"))
+630:            section(L10n.tr("section.version"))
+657:                model.showSettings = true
+659:                Image(systemName: "gearshape")
+667:            .help(L10n.tr("set.title"))
+686:            versionCard(id: "vanilla", title: L10n.tr("card.vanilla.title"),
+687:                        subtitle: L10n.tr("card.vanilla.subtitle"))
+688:            versionCard(id: "fabric", title: L10n.tr("card.fabric.title"),
+689:                        subtitle: L10n.tr("card.fabric.subtitle"))
+690:            versionCard(id: "rust", title: L10n.tr("card.rust.title"),

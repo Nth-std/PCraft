@@ -19,6 +19,14 @@ public final class Main {
         System.setProperty("apple.awt.application.name", "PrivacyCraft");
         System.setProperty("apple.laf.useScreenMenuBar", "false");
 
+        // Выбор версии из UI: --version <id> действует во всех режимах.
+        for (int i = 0; i + 1 < args.length; i++) {
+            if ("--version".equals(args[i]) && !args[i + 1].isBlank()) {
+                Game.MC_VERSION = args[i + 1].trim();
+                break;
+            }
+        }
+
         if (args.length > 0 && "--selftest".equals(args[0])) {
             selftest(args.length > 1 ? args[1] : Game.PROFILE_VANILLA);
             return;

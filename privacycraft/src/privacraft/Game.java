@@ -27,7 +27,8 @@ import java.util.zip.ZipInputStream;
  *   logs/       — журналы запусков
  */
 public final class Game {
-    public static final String MC_VERSION = "1.21.1";
+    /** Игровая версия; переопределяется аргументом --version (выбор версии в UI PCraft). */
+    public static String MC_VERSION = "1.21.1";
     public static final String LAUNCHER_VERSION = "1.0.0";
 
     public static final String PROFILE_VANILLA = "vanilla";
@@ -131,7 +132,7 @@ public final class Game {
     }
 
     static JsonObject fabricMeta(Ui ui) throws Exception {
-        Path cache = META_DIR.resolve("fabric-profile.json");
+        Path cache = META_DIR.resolve("fabric-profile-" + MC_VERSION + ".json");
         long ttl = 24L * 60 * 60 * 1000;
         if (Files.isRegularFile(cache)) {
             try {
@@ -268,6 +269,15 @@ public final class Game {
         List<String> out = new ArrayList<>();
         addArguments(r.vanilla, key, out);
         if (r.child != null) addArguments(r.child, key, out);
+        if (out.isEmpty() && "game".equals(key)) {
+            // Старые версии (до 1.13): шаблон minecraftArguments вместо объекта arguments.
+            String legacy = Json.str(r.vanilla, "minecraftArguments", "");
+            if (!legacy.isBlank()) {
+                for (String t : legacy.trim().split("\\s+")) {
+                    if (!t.isEmpty()) out.add(t);
+                }
+            }
+        }
         return out;
     }
 

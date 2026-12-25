@@ -28,6 +28,8 @@ private let engineDir = Bundle.main.resourceURL!.appendingPathComponent("engine"
 struct PCConfig {
     var nickname: String = ""
     var profile: String = "fabric"
+    var vanillaVersion: String = ""   // пусто = «выберите версию» на карточке
+    var fabricVersion: String = ""
     var memoryMb: Int = 0
     var javaPath: String = ""
     var minimizeOnLaunch: Bool = false
@@ -38,8 +40,12 @@ struct PCConfig {
         var c = PCConfig()
         if let data = try? Data(contentsOf: configURL),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            // Конфиг до эпохи выбора версий: считаем, что там стояла 1.21.1
+            let legacy = obj["vanillaVersion"] == nil && (obj["nickname"] != nil || obj["profile"] != nil)
             c.nickname = obj["nickname"] as? String ?? ""
             c.profile = obj["profile"] as? String ?? "fabric"
+            c.vanillaVersion = obj["vanillaVersion"] as? String ?? (legacy ? "1.21.1" : "")
+            c.fabricVersion = obj["fabricVersion"] as? String ?? (legacy ? "1.21.1" : "")
             c.memoryMb = obj["memoryMb"] as? Int ?? 0
             c.javaPath = obj["javaPath"] as? String ?? ""
             c.minimizeOnLaunch = obj["minimizeOnLaunch"] as? Bool ?? false
@@ -51,7 +57,8 @@ struct PCConfig {
 
     func save() {
         let obj: [String: Any] = [
-            "nickname": nickname, "profile": profile, "memoryMb": memoryMb,
+            "nickname": nickname, "profile": profile,
+            "vanillaVersion": vanillaVersion, "fabricVersion": fabricVersion, "memoryMb": memoryMb,
             "javaPath": javaPath, "minimizeOnLaunch": minimizeOnLaunch, "extraArgs": extraArgs,
             "language": language,
         ]
@@ -130,9 +137,9 @@ enum L10n {
             "status.preparing": "Подготовка…",
             "play": "Играть", "wait": "Подождите…", "running": "Игра запущена",
             "section.player": "Имя игрока", "section.version": "Версия игры",
-            "card.vanilla.title": "1.21.1 · обычная",
+            "card.vanilla.suffix": "· обычная",
             "card.vanilla.subtitle": "Официальная версия Mojang (release)",
-            "card.fabric.title": "1.21.1 · Fabric",
+            "card.fabric.suffix": "· Fabric",
             "card.fabric.subtitle": "Загрузчик модов Fabric · папка mods",
             "card.rust.title": "26.3 · Rust",
             "card.rust.subtitle": "Нативный Rust-клиент · без Java",
@@ -143,6 +150,18 @@ enum L10n {
             "err.java": "Java 21+ не найдена. Установите Temurin 21 (adoptium.net) или укажите путь в настройках.",
             "err.engine": "Движок завершился с кодом 0",
             "err.run": "Не удалось запустить движок: 0",
+            "pick.version": "выберите версию",
+            "pick.title": "Выбор версии",
+            "pick.search": "Поиск версии…",
+            "pick.releases": "Релизы",
+            "pick.snapshots": "Снапшоты",
+            "pick.old": "Архив",
+            "pick.loading": "Загружаю список версий…",
+            "pick.error": "Не удалось загрузить список версий",
+            "pick.retry": "Повторить",
+            "pick.fabric.hint": "Версии с поддержкой Fabric",
+            "pick.close": "Закрыть",
+            "pick.latest": "новейшая",
             "set.title": "Настройки",
             "set.stored": "Хранятся в ~/.privacraft/config.json",
             "set.memory": "Память для игры",
@@ -159,9 +178,9 @@ enum L10n {
             "status.preparing": "Preparing…",
             "play": "Play", "wait": "Please wait…", "running": "Game running",
             "section.player": "Player name", "section.version": "Game version",
-            "card.vanilla.title": "1.21.1 · Standard",
+            "card.vanilla.suffix": "· Standard",
             "card.vanilla.subtitle": "Official Mojang release",
-            "card.fabric.title": "1.21.1 · Fabric",
+            "card.fabric.suffix": "· Fabric",
             "card.fabric.subtitle": "Fabric mod loader · mods folder",
             "card.rust.title": "26.3 · Rust",
             "card.rust.subtitle": "Native Rust client · no Java",
@@ -172,6 +191,18 @@ enum L10n {
             "err.java": "Java 21+ not found. Install Temurin 21 (adoptium.net) or set the path in Settings.",
             "err.engine": "Engine exited with code 0",
             "err.run": "Failed to start the engine: 0",
+            "pick.version": "choose a version",
+            "pick.title": "Choose version",
+            "pick.search": "Search versions…",
+            "pick.releases": "Releases",
+            "pick.snapshots": "Snapshots",
+            "pick.old": "Archive",
+            "pick.loading": "Loading version list…",
+            "pick.error": "Couldn't load the version list",
+            "pick.retry": "Retry",
+            "pick.fabric.hint": "Versions supported by Fabric",
+            "pick.close": "Close",
+            "pick.latest": "latest",
             "set.title": "Settings",
             "set.stored": "Stored in ~/.privacraft/config.json",
             "set.memory": "Game memory",
@@ -188,9 +219,9 @@ enum L10n {
             "status.preparing": "Preparando…",
             "play": "Jugar", "wait": "Espera…", "running": "Juego en ejecución",
             "section.player": "Nombre del jugador", "section.version": "Versión del juego",
-            "card.vanilla.title": "1.21.1 · Estándar",
+            "card.vanilla.suffix": "· Estándar",
             "card.vanilla.subtitle": "Versión oficial de Mojang (release)",
-            "card.fabric.title": "1.21.1 · Fabric",
+            "card.fabric.suffix": "· Fabric",
             "card.fabric.subtitle": "Cargador de mods Fabric · carpeta mods",
             "card.rust.title": "26.3 · Rust",
             "card.rust.subtitle": "Cliente Rust nativo · sin Java",
@@ -201,6 +232,18 @@ enum L10n {
             "err.java": "Java 21+ no encontrada. Instala Temurin 21 (adoptium.net) o indica la ruta en Ajustes.",
             "err.engine": "El motor terminó con el código 0",
             "err.run": "No se pudo iniciar el motor: 0",
+            "pick.version": "elige la versión",
+            "pick.title": "Elegir versión",
+            "pick.search": "Buscar versión…",
+            "pick.releases": "Lanzamientos",
+            "pick.snapshots": "Snapshots",
+            "pick.old": "Archivo",
+            "pick.loading": "Cargando la lista de versiones…",
+            "pick.error": "No se pudo cargar la lista de versiones",
+            "pick.retry": "Reintentar",
+            "pick.fabric.hint": "Versiones compatibles con Fabric",
+            "pick.close": "Cerrar",
+            "pick.latest": "más reciente",
             "set.title": "Ajustes",
             "set.stored": "Se guardan en ~/.privacraft/config.json",
             "set.memory": "Memoria del juego",
@@ -220,6 +263,9 @@ enum L10n {
 final class LaunchModel: ObservableObject {
     @Published var nickname: String
     @Published var profile: String
+    @Published var vanillaVersion: String
+    @Published var fabricVersion: String
+    @Published var pickerFor: String?   // "vanilla" | "fabric" — открыт оверлей выбора версии
     @Published var phase: LaunchPhase = .idle
     @Published var progress: Double = 0
     @Published var status: String = "Готов к запуску"
@@ -232,6 +278,8 @@ final class LaunchModel: ObservableObject {
         let c = PCConfig.load()
         nickname = c.nickname
         profile = ["vanilla", "fabric", "rust"].contains(c.profile) ? c.profile : "fabric"
+        vanillaVersion = c.vanillaVersion
+        fabricVersion = c.fabricVersion
         language = AppLanguage(rawValue: c.language)
             ?? Locale.preferredLanguages.map { String($0.prefix(2)) }
                 .lazy.compactMap(AppLanguage.init(rawValue:)).first
@@ -250,6 +298,8 @@ final class LaunchModel: ObservableObject {
         var c = PCConfig.load()
         c.nickname = nickname.trimmingCharacters(in: .whitespaces)
         c.profile = profile
+        c.vanillaVersion = vanillaVersion
+        c.fabricVersion = fabricVersion
         c.save()
     }
 
@@ -263,7 +313,19 @@ final class LaunchModel: ObservableObject {
         var c = PCConfig.load()
         c.nickname = nick
         c.profile = profile
+        c.vanillaVersion = vanillaVersion
+        c.fabricVersion = fabricVersion
         c.save()
+
+        let chosen = profile == "fabric" ? fabricVersion : vanillaVersion
+        if profile == "vanilla" || profile == "fabric" {
+            if chosen.isEmpty {
+                // Версия не выбрана — открываем список. Качаем только по «Играть».
+                phase = .idle
+                pickerFor = profile
+                return
+            }
+        }
 
         phase = .preparing
         progress = 0
@@ -281,9 +343,13 @@ final class LaunchModel: ObservableObject {
 
         let p = Process()
         p.executableURL = java
-        p.arguments = ["--exec", "java", "-cp",
-                       engineDir.appendingPathComponent("PrivacyCraft.jar").path,
-                       "privacraft.Main", "--headless", profile]
+        var args = ["--exec", "java", "-cp",
+                    engineDir.appendingPathComponent("PrivacyCraft.jar").path,
+                    "privacraft.Main", "--headless", profile]
+        if profile == "vanilla" || profile == "fabric" {
+            args += ["--version", chosen]
+        }
+        p.arguments = args
         start(p)
     }
 
@@ -638,7 +704,24 @@ struct RootView: View {
         ZStack {
             GlassBackground().ignoresSafeArea()
             content
+            if model.pickerFor != nil {
+                VersionPicker(profile: model.pickerFor == "fabric" ? "fabric" : "vanilla",
+                              current: model.pickerFor == "fabric" ? model.fabricVersion : model.vanillaVersion,
+                              onSelect: { v in
+                                  if model.pickerFor == "fabric" {
+                                      model.fabricVersion = v
+                                  } else {
+                                      model.vanillaVersion = v
+                                  }
+                                  model.persist()
+                                  model.pickerFor = nil
+                              },
+                              onClose: { model.pickerFor = nil })
+                    .zIndex(10)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
         }
+        .animation(.easeOut(duration: 0.18), value: model.pickerFor)
         .background(WindowSetup())
         .frame(width: 480, height: 588)
         .sheet(isPresented: $model.showSettings) {
@@ -653,7 +736,12 @@ struct RootView: View {
         } message: {
             if case .failed(let msg) = model.phase { Text(msg) } else { Text("") }
         }
-        .onAppear { nickDraft = model.nickname }
+        .onAppear {
+            nickDraft = model.nickname
+            if ProcessInfo.processInfo.environment["PCRAFT_UI_TEST"] == "picker" {
+                model.pickerFor = model.profile == "rust" ? "vanilla" : model.profile
+            }
+        }
     }
 
     private var content: some View {
@@ -684,7 +772,7 @@ struct RootView: View {
                 Text("PCraft")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
-                Text("Minecraft 1.21.1")
+                Text(headerSubtitle)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -705,6 +793,12 @@ struct RootView: View {
         .gesture(WindowDragGesture())
     }
 
+    private var headerSubtitle: String {
+        if model.profile == "rust" { return "Minecraft 26.3 · Rust" }
+        let v = model.profile == "fabric" ? model.fabricVersion : model.vanillaVersion
+        return v.isEmpty ? "Minecraft" : "Minecraft \(v)"
+    }
+
     private var nickField: some View {
         TextField("Steve", text: Binding(
             get: { nickDraft },
@@ -719,17 +813,20 @@ struct RootView: View {
 
     private var versionCards: some View {
         VStack(spacing: 10) {
-            versionCard(id: "vanilla", title: L10n.tr("card.vanilla.title"),
-                        subtitle: L10n.tr("card.vanilla.subtitle"))
-            versionCard(id: "fabric", title: L10n.tr("card.fabric.title"),
-                        subtitle: L10n.tr("card.fabric.subtitle"))
-            versionCard(id: "rust", title: L10n.tr("card.rust.title"),
+            versionCard(id: "vanilla", version: model.vanillaVersion,
+                        suffix: L10n.tr("card.vanilla.suffix"),
+                        subtitle: L10n.tr("card.vanilla.subtitle"), canPick: true)
+            versionCard(id: "fabric", version: model.fabricVersion,
+                        suffix: L10n.tr("card.fabric.suffix"),
+                        subtitle: L10n.tr("card.fabric.subtitle"), canPick: true)
+            versionCard(id: "rust", version: "26.3", suffix: "· Rust",
                         subtitle: L10n.tr("card.rust.subtitle"),
                         badge: L10n.tr("card.rust.badge"))
         }
     }
 
-    private func versionCard(id: String, title: String, subtitle: String, badge: String? = nil) -> some View {
+    private func versionCard(id: String, version: String, suffix: String, subtitle: String,
+                             badge: String? = nil, canPick: Bool = false) -> some View {
         let selected = model.profile == id
         return Button {
             model.profile = id
@@ -738,9 +835,7 @@ struct RootView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(title)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
+                        versionLabel(version: version, suffix: suffix)
                         if let badge {
                             Text(badge)
                                 .font(.system(size: 10, weight: .bold))
@@ -762,6 +857,20 @@ struct RootView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                if canPick {
+                    Button {
+                        model.pickerFor = id
+                    } label: {
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.secondary.opacity(0.85))
+                            .frame(width: 30, height: 30)
+                            .background(Color.primary.opacity(0.07), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.busy)
+                    .help(L10n.tr("pick.title"))
+                }
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(selected ? mcGreen : Color.secondary.opacity(0.5))
@@ -780,6 +889,16 @@ struct RootView: View {
         )
         .disabled(model.busy)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    /// Белый заголовок «1.21.1 · обычная»; серый — только placeholder «выберите версию».
+    private func versionLabel(version: String, suffix: String) -> Text {
+        let placeholder = version.isEmpty
+        let base = Text(placeholder ? L10n.tr("pick.version") : version)
+            .foregroundColor(placeholder ? Color.secondary.opacity(0.7) : .primary)
+        let tail = Text("  " + suffix)
+            .foregroundColor(placeholder ? Color.secondary.opacity(0.45) : .primary)
+        return Text("\(base)\(tail)").font(.system(size: 15, weight: .semibold))
     }
 
     private var playButton: some View {
@@ -836,6 +955,264 @@ struct RootView: View {
 }
 
 // ------------------------------------------------------------------ настройки
+
+// MARK: - Каталог версий (манифест Mojang + meta.fabricmc.net)
+
+struct VersionEntry: Identifiable, Equatable {
+    let id: String          // идентификатор версии, например «26.4.1»
+    let kind: String        // release | snapshot | old_beta | old_alpha
+    let date: String        // дата выпуска (yyyy-MM-dd)
+}
+
+enum VersionCatalog {
+    private static let manifestURL = URL(string: "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")!
+    private static let fabricURL = URL(string: "https://meta.fabricmc.net/v2/versions/game")!
+    private static var cache: [String: (at: Date, rows: [VersionEntry])] = [:]
+    private static let ttl: TimeInterval = 60 * 60
+
+    /// Версии для карточки: манифест Mojang; для Fabric — только поддерживаемые Fabric.
+    static func list(profile: String) async throws -> [VersionEntry] {
+        if let hit = cache[profile], Date().timeIntervalSince(hit.at) < ttl { return hit.rows }
+        let manifest = try await fetchDict(manifestURL)
+        var fabricSet: Set<String> = []
+        if profile == "fabric" {
+            fabricSet = Set(try await fetchArray(fabricURL).compactMap { $0["version"] as? String })
+        }
+        var rows: [VersionEntry] = []
+        for v in (manifest["versions"] as? [[String: Any]]) ?? [] {
+            guard let id = v["id"] as? String, let kind = v["type"] as? String else { continue }
+            if profile == "fabric" && !fabricSet.contains(id) { continue }
+            let iso = (v["releaseTime"] as? String) ?? ""
+            rows.append(VersionEntry(id: id, kind: kind,
+                                     date: iso.count >= 10 ? String(iso.prefix(10)) : ""))
+        }
+        guard !rows.isEmpty else { throw URLError(.badServerResponse) }
+        cache[profile] = (Date(), rows)
+        return rows
+    }
+
+    private static func fetchDict(_ url: URL) async throws -> [String: Any] {
+        let (data, resp) = try await URLSession.shared.data(from: url)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    private static func fetchArray(_ url: URL) async throws -> [[String: Any]] {
+        let (data, resp) = try await URLSession.shared.data(from: url)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
+    }
+}
+
+// MARK: - Оверлей выбора версии
+
+struct VersionPicker: View {
+    let profile: String          // "vanilla" | "fabric"
+    let current: String          // версия, уже выбранная на карточке
+    let onSelect: (String) -> Void
+    let onClose: () -> Void
+
+    @State private var rows: [VersionEntry] = []
+    @State private var state: Load = .loading
+    @State private var query = ""
+    @State private var segment = 0        // 0 — релизы, 1 — снапшоты, 2 — архив
+
+    enum Load { case loading, loaded, failed }
+
+    private var latestRelease: String { rows.first(where: { $0.kind == "release" })?.id ?? "" }
+
+    private var filtered: [VersionEntry] {
+        let seg = profile == "fabric" ? 0 : segment
+        let q = query.lowercased()
+        return rows.filter { e in
+            switch seg {
+            case 1: if e.kind != "snapshot" { return false }
+            case 2: if e.kind != "old_beta" && e.kind != "old_alpha" { return false }
+            default: if e.kind != "release" { return false }
+            }
+            return q.isEmpty || e.id.lowercased().contains(q)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.28)
+                .ignoresSafeArea()
+                .onTapGesture { onClose() }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.tr("pick.title"))
+                            .font(.system(size: 21, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                        if profile == "fabric" {
+                            Text(L10n.tr("pick.fabric.hint"))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .glassSurface(radius: 16)
+                    .keyboardShortcut(.cancelAction)
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    TextField(L10n.tr("pick.search"), text: $query)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .glassSurface(radius: 12)
+
+                if profile == "vanilla" {
+                    Picker("", selection: $segment) {
+                        Text(L10n.tr("pick.releases")).tag(0)
+                        Text(L10n.tr("pick.snapshots")).tag(1)
+                        Text(L10n.tr("pick.old")).tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+
+                switch state {
+                case .loading:
+                    centered {
+                        VStack(spacing: 10) {
+                            ProgressView().controlSize(.regular)
+                            Text(L10n.tr("pick.loading"))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                case .failed:
+                    centered {
+                        VStack(spacing: 12) {
+                            Image(systemName: "wifi.exclamationmark")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            Text(L10n.tr("pick.error"))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            Button(L10n.tr("pick.retry")) { Task { await load() } }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 8)
+                                .glassSurface(tint: mcGreen.opacity(0.68), radius: 14)
+                        }
+                    }
+                case .loaded:
+                    ScrollView {
+                        LazyVStack(spacing: 6) {
+                            ForEach(filtered) { e in row(e) }
+                            if filtered.isEmpty {
+                                Text("···")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.secondary.opacity(0.6))
+                                    .padding(.top, 26)
+                            }
+                        }
+                        .padding(3)
+                    }
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.ultraThinMaterial,
+                        in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 16)
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        state = .loading
+        do {
+            rows = try await VersionCatalog.list(profile: profile)
+            state = .loaded
+        } catch {
+            state = .failed
+        }
+    }
+
+    private func row(_ e: VersionEntry) -> some View {
+        let sel = e.id == current
+        return Button { onSelect(e.id) } label: {
+            HStack(spacing: 8) {
+                Text(e.id)
+                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+                if e.kind != "release" {
+                    Text(kindLabel(e.kind))
+                        .font(.system(size: 9, weight: .bold))
+                        .textCase(.uppercase)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(kindColor(e.kind), in: Capsule())
+                }
+                if e.id == latestRelease {
+                    Text(L10n.tr("pick.latest"))
+                        .font(.system(size: 9, weight: .bold))
+                        .textCase(.uppercase)
+                        .foregroundStyle(mcGreen)
+                }
+                Spacer()
+                Text(e.date)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.secondary.opacity(0.8))
+                if sel {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(mcGreen)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(sel ? mcGreen.opacity(0.16) : Color.primary.opacity(0.05),
+                    in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    private func kindLabel(_ k: String) -> String {
+        if k == "old_beta" { return "beta" }
+        if k == "old_alpha" { return "alpha" }
+        return k
+    }
+
+    private func kindColor(_ k: String) -> Color {
+        if k == "snapshot" { return Color(red: 0.56, green: 0.36, blue: 0.96) }
+        return Color(red: 0.95, green: 0.38, blue: 0.68)
+    }
+
+    @ViewBuilder
+    private func centered<V: View>(@ViewBuilder _ v: () -> V) -> some View {
+        VStack { Spacer(minLength: 0); v(); Spacer(minLength: 0) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
 
 struct SettingsView: View {
     @ObservedObject var model: LaunchModel

@@ -3,6 +3,9 @@ privacycraft/release/
 *.zip
 .DS_Store
 
+# tooling state (plugin logs)
+.tokemy/
+
 # unrelated local notes
 privacycraft/plans/
 

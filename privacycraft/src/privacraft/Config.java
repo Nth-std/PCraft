@@ -1,5 +1,7 @@
 package privacraft;
 
+import com.google.gson.JsonObject;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -7,6 +9,10 @@ import java.nio.file.Path;
 public final class Config {
     public String nickname = "";
     public String profile = Game.PROFILE_VANILLA;
+    /** Выбранная версия обычного профиля (пусто — предложит выбрать при запуске). */
+    public String vanillaVersion = "";
+    /** Выбранная версия Fabric-профиля. */
+    public String fabricVersion = "";
     /** 0 — подобрать автоматически */
     public int memoryMb = 0;
     /** пусто — искать Java автоматически */
@@ -21,12 +27,20 @@ public final class Config {
     public static Config load() {
         try {
             if (Files.isRegularFile(file())) {
-                Config c = Json.GSON.fromJson(Files.readString(file()), Config.class);
+                JsonObject obj = Json.obj(Json.parse(file()));
+                Config c = Json.GSON.fromJson(obj, Config.class);
                 if (c != null) {
                     if (c.nickname == null) c.nickname = "";
                     if (c.javaPath == null) c.javaPath = "";
                     if (c.extraArgs == null) c.extraArgs = "";
-                    if (c.profile == null) c.profile = Game.PROFILE_VANILLA;
+                    if (c.vanillaVersion == null) c.vanillaVersion = "";
+                    if (c.fabricVersion == null) c.fabricVersion = "";
+                    // Конфиг старой версии лаунчера (до выбора версий): оставляем прежнюю 1.21.1
+                    if (!obj.has("vanillaVersion") && (obj.has("nickname") || obj.has("profile"))) {
+                        c.vanillaVersion = "1.21.1";
+                        c.fabricVersion = "1.21.1";
+                    }
+                    if (!Game.isValidProfile(c.profile)) c.profile = Game.PROFILE_VANILLA;
                     return c;
                 }
             }

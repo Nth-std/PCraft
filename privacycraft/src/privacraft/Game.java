@@ -33,6 +33,12 @@ public final class Game {
 
     public static final String PROFILE_VANILLA = "vanilla";
     public static final String PROFILE_FABRIC = "fabric";
+    public static final String PROFILE_RUST = "rust";
+
+    /** Поддерживаемые профили: обычная, Fabric, Rust (Horizon). */
+    public static boolean isValidProfile(String p) {
+        return PROFILE_VANILLA.equals(p) || PROFILE_FABRIC.equals(p) || PROFILE_RUST.equals(p);
+    }
 
     static final String MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     static final String ASSET_BASE = "https://resources.download.minecraft.net/";

@@ -25,12 +25,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class Horizon {
     public static final String TAG = "nightly";
     private static final String DEFAULT_RELEASE = "https://github.com/horizon-rust/horizon/releases/download/" + TAG + "/";
-    private static final String ZIP_NAME = "horizon-macos-arm64.zip";
+    private static final String ZIP_MAC = "horizon-macos-arm64.zip";
+    private static final String ZIP_WIN = "horizon-windows-x64.zip";
+    private static final String ZIP_WIN_ARM = "horizon-windows-arm64.zip";
     private static final String FACTS_NAME = "horizon-facts-26.3.zip";
 
-    /** SHA-256 проверенной сборки nightly от 2026-12-20 (автономный режим). */
-    private static final String CLIENT_SHA256 = "fda9ae6cbf54e746adfe39be20944b744c76409f583a3932a808ae6bcadb3d0d";
-    private static final String PREPARE_SHA256 = "f55b1d66aab847a2c13b0e1333b0ab6e6e5b1dc8f70e91b464f5348bdf48c80b";
+    /** SHA-256 проверенных сборок nightly от 2026-12-20 (автономный режим), по платформам. */
+    private static final String CLIENT_SHA256_MAC = "fda9ae6cbf54e746adfe39be20944b744c76409f583a3932a808ae6bcadb3d0d";
+    private static final String PREPARE_SHA256_MAC = "f55b1d66aab847a2c13b0e1333b0ab6e6e5b1dc8f70e91b464f5348bdf48c80b";
+    private static final String CLIENT_SHA256_WIN = "80670a7cc45992376647158c9495fc71139517599097715b5ede801b6a4eedc4";
+    private static final String PREPARE_SHA256_WIN = "362c0e5b1884629087972d7e6c9d2e8e647398fe6c8ed3d65fe3375b6eaf99de";
+    private static final String CLIENT_SHA256_WIN_ARM = "2131db5dd599ce853290d94b7e84eb5053c055aa8a7ce0f3dc6fd338d557ffde";
+    private static final String PREPARE_SHA256_WIN_ARM = "4988d41ddd24d2621d1ccff96e2db14d44fa02f3a5bbdc55dbb611dd7a737149";
     private static final String FACTS_SHA256  = "b5ae90116948893c2b4fd55126c5316d1bf172f40627f2789e5a8a1a462e2dcb";
 
     /** Публичные ключи подписи релизов Horizon (crates/horizon-release-sign/release-keys.txt). */
@@ -49,6 +55,47 @@ public final class Horizon {
     public static final Path LOGS = ROOT.resolve("logs");
 
     private Horizon() {}
+
+    private static boolean isWin() { return JavaFinder.isWindows(); }
+
+    private static boolean isWinArm() {
+        return isWin() && System.getProperty("os.arch", "").toLowerCase(Locale.ROOT).contains("aarch64");
+    }
+
+    /** Имя zip-сборки Horizon под текущую ОС и архитектуру. */
+    private static String zipName() {
+        if (!isWin()) return ZIP_MAC;
+        return isWinArm() ? ZIP_WIN_ARM : ZIP_WIN;
+    }
+
+    /** Префикс пути внутри zip: horizon-windows-x64/ и т.п. */
+    private static String zipPrefix() {
+        String z = zipName();
+        return z.substring(0, z.length() - 4) + "/";
+    }
+
+    /** Имя бинарника клиента в BIN (имя файла задаёт заголовок окна игры). */
+    private static String clientBin() { return isWin() ? "Minecraft.exe" : "Minecraft"; }
+
+    private static String prepareBin() { return isWin() ? "horizon-prepare.exe" : "horizon-prepare"; }
+
+    /** Имя клиента/prepare внутри zip текущей платформы. */
+    private static String zipClient() { return isWin() ? "horizon-client.exe" : "horizon-client"; }
+
+    private static String zipPrepare() { return isWin() ? "horizon-prepare.exe" : "horizon-prepare"; }
+
+    /** Платформенная вспомогательная библиотека рядом с клиентом. */
+    private static String auxLib() { return isWin() ? "dxcompiler.dll" : "libTitleFix.dylib"; }
+
+    private static String clientSha() {
+        if (isWin()) return isWinArm() ? CLIENT_SHA256_WIN_ARM : CLIENT_SHA256_WIN;
+        return CLIENT_SHA256_MAC;
+    }
+
+    private static String prepareSha() {
+        if (isWin()) return isWinArm() ? PREPARE_SHA256_WIN_ARM : PREPARE_SHA256_WIN;
+        return PREPARE_SHA256_MAC;
+    }
 
     private static byte[] hex(String s) {
         byte[] b = new byte[s.length() / 2];
@@ -72,12 +119,12 @@ public final class Horizon {
 
     /** Устанавливает встроенные бинарники; при их отсутствии — загрузка с проверкой подписи. */
     public static void ensureBinaries(Game.Ui ui) throws Exception {
-        Path client = BIN.resolve("Minecraft");
-        Path prep = BIN.resolve("horizon-prepare");
+        Path client = BIN.resolve(clientBin());
+        Path prep = BIN.resolve(prepareBin());
         Path lock = BIN.resolve("research-lock.json");
         Path facts = BIN.resolve(FACTS_NAME);
         Path tagFile = BIN.resolve(".tag");
-        if (same(client, CLIENT_SHA256) && same(prep, PREPARE_SHA256)
+        if (same(client, clientSha()) && same(prep, prepareSha())
                 && Files.isRegularFile(lock) && same(facts, FACTS_SHA256)
                 && Files.isRegularFile(tagFile) && TAG.equals(Files.readString(tagFile).trim())) {
             return;
@@ -87,16 +134,17 @@ public final class Horizon {
         String bundle = System.getenv("PCRAFT_HORIZON_BUNDLE");
         if (bundle != null && !bundle.isBlank()) {
             Path src = Paths.get(bundle.trim());
-            if (same(src.resolve("horizon-client"), CLIENT_SHA256)
-                    && same(src.resolve("horizon-prepare"), PREPARE_SHA256)
+            if (same(src.resolve(zipClient()), clientSha())
+                    && same(src.resolve(zipPrepare()), prepareSha())
                     && same(src.resolve(FACTS_NAME), FACTS_SHA256)) {
                 ui.progress(5, "Устанавливаю встроенный Rust-клиент…");
                 Files.createDirectories(BIN);
-                for (String name : new String[]{"horizon-prepare", "research-lock.json", FACTS_NAME, "libTitleFix.dylib"}) {
-                    Files.copy(src.resolve(name), BIN.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+                for (String name : new String[]{prepareBin(), "research-lock.json", FACTS_NAME, auxLib()}) {
+                    Path srcFile = src.resolve(name);
+                    if (Files.isRegularFile(srcFile)) Files.copy(srcFile, BIN.resolve(name), StandardCopyOption.REPLACE_EXISTING);
                 }
                 // под именем Minecraft — оно становится именем окна и приложения
-                Files.copy(src.resolve("horizon-client"), BIN.resolve("Minecraft"), StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(src.resolve(zipClient()), BIN.resolve(clientBin()), StandardCopyOption.REPLACE_EXISTING);
                 client.toFile().setExecutable(true, false);
                 prep.toFile().setExecutable(true, false);
                 Files.writeString(tagFile, TAG + "\n");
@@ -144,15 +192,15 @@ public final class Horizon {
         String expectedSha = null;
         for (String line : Files.readAllLines(sums, StandardCharsets.UTF_8)) {
             String[] parts = line.trim().split("\\s+");
-            if (parts.length >= 2 && ZIP_NAME.equals(parts[1])) expectedSha = parts[0];
+            if (parts.length >= 2 && zipName().equals(parts[1])) expectedSha = parts[0];
         }
         if (expectedSha == null || !expectedSha.matches("[0-9a-fA-F]{64}")) {
-            throw new java.io.IOException("В SHA256SUMS нет хеша для " + ZIP_NAME);
+            throw new java.io.IOException("В SHA256SUMS нет хеша для " + zipName());
         }
 
         ui.progress(10, "Скачиваю официальный Rust-клиент Horizon…");
-        Path zip = ROOT.resolve(ZIP_NAME);
-        Net.download(base + ZIP_NAME, zip, null, null, false);
+        Path zip = ROOT.resolve(zipName());
+        Net.download(base + zipName(), zip, null, null, false);
         if (!expectedSha.equalsIgnoreCase(sha256(zip))) {
             Files.deleteIfExists(zip);
             throw new java.io.IOException("SHA-256 архива Horizon не совпал с подписанным списком");
@@ -160,22 +208,22 @@ public final class Horizon {
 
         ui.progress(18, "Распаковываю бинарники…");
         Files.createDirectories(BIN);
-        String prefix = "horizon-macos-arm64/";
+        String prefix = zipPrefix();
         try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(Files.newInputStream(zip))) {
             java.util.zip.ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
                 String n = e.getName();
                 if (e.isDirectory() || !n.startsWith(prefix)) continue;
                 String rel = n.substring(prefix.length());
-                if (!rel.equals("horizon-client") && !rel.equals("horizon-prepare")
+                if (!rel.equals(zipClient()) && !rel.equals(zipPrepare())
                         && !rel.equals("research-lock.json")) continue;
-                Path out = BIN.resolve("horizon-client".equals(rel) ? "Minecraft" : rel).normalize();
+                Path out = BIN.resolve(zipClient().equals(rel) ? clientBin() : rel).normalize();
                 if (!out.startsWith(BIN)) continue;
                 Files.copy(zin, out, StandardCopyOption.REPLACE_EXISTING);
                 if (rel.endsWith("client") || rel.endsWith("prepare")) out.toFile().setExecutable(true, false);
             }
         }
-        if (!same(client, CLIENT_SHA256) || !same(prep, PREPARE_SHA256)) {
+        if (!same(client, clientSha()) || !same(prep, prepareSha())) {
             throw new java.io.IOException("Распакованные бинарники не совпали с зафиксированными хешами");
         }
         Files.writeString(tagFile, TAG + "\n");
@@ -279,7 +327,7 @@ public final class Horizon {
         }
 
         // 5. Сборка ресурсов БЕЗ JAVA: готовые таблицы + локальные файлы игрока + звуки.
-        Path prep = BIN.resolve("horizon-prepare");
+        Path prep = BIN.resolve(prepareBin());
         if (Files.isDirectory(RESOURCES)) {
             Process check = new ProcessBuilder(prep.toString(), "--check", "--output", RESOURCES.toString())
                     .redirectErrorStream(true).start();
@@ -353,7 +401,7 @@ public final class Horizon {
         Files.createDirectories(GAME_DIR);
         Files.createDirectories(LOGS);
         List<String> cmd = new ArrayList<>(Arrays.asList(
-                BIN.resolve("Minecraft").toString(),
+                BIN.resolve(clientBin()).toString(),
                 "--name", nick,
                 "--game-dir", GAME_DIR.toString(),
                 "--home", LOGS.toString()));

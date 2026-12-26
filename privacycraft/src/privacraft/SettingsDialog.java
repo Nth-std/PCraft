@@ -147,7 +147,7 @@ final class SettingsDialog extends JDialog {
         right.setOpaque(false);
         RoundButton cancel = new RoundButton("Отмена", false);
         cancel.setPreferredSize(new Dimension(110, 40));
-        cancel.addActionListener(e -> dispose());
+        cancel.addActionListener(e -> close());
         RoundButton done = new RoundButton("Сохранить", true);
         done.setPreferredSize(new Dimension(160, 40));
         done.addActionListener(e -> save());
@@ -232,7 +232,14 @@ final class SettingsDialog extends JDialog {
         cfg.minimizeOnLaunch = minimize;
         cfg.extraArgs = extraField.getText().trim();
         cfg.save();
-        dispose();
+        close();
         if (onDone != null) onDone.run();
+    }
+
+    /** Закрывает диалог и возвращает фокус окну лаунчера. */
+    private void close() {
+        dispose();
+        Window w = getOwner();
+        if (w != null) w.toFront();
     }
 }

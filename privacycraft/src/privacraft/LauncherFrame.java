@@ -2,35 +2,38 @@ package privacraft;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.text.SimpleAttributeSet;
-import javax.swing.text.StyleConstants;
-import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.InputStream;
-import java.net.URI;
-import java.nio.file.Files;
 
-/** Главное окно лаунчера. */
+/**
+ * Главное окно лаунчера. Повторяет дизайн PCraft для macOS (окно 480×588):
+ * шапка «PCraft / Minecraft» с шестерёнкой, поле ника, карточки версий
+ * (обычная/Fabric с шевронами, «26.3 · Rust» с бейджем), зелёная «Играть»,
+ * прогресс и оверлей выбора версии.
+ */
 public final class LauncherFrame extends JFrame {
 
     private final Config cfg;
     private String profile;
 
-    private final JTextField nickField = new JTextField();
-    private final JLabel nickHint = new JLabel(" ");
-    private OptionCard vanillaCard, fabricCard;
+    private JLayeredPane layers;
+    private JPanel main;
+    private VersionOverlay overlay;
+    private JTextField nickField;
+    private OptionCard vanillaCard, fabricCard, rustCard;
     private RoundButton playButton;
     private final FlatProgress progress = new FlatProgress();
-    private final JLabel statusLabel = Theme.label("Готов к запуску", 12, Font.PLAIN, Theme.MUTED);
-    private final JTextPane logArea = new JTextPane();
-    private final JLabel javaLabel = Theme.label("Java: поиск…", 11, Font.PLAIN, Theme.MUTED);
+    private final JLabel statusLabel = Theme.label(" ", 12, Font.PLAIN, Theme.MUTED);
+    private final JLabel javaLabel = Theme.label(" ", 11, Font.PLAIN, Theme.MUTED);
 
     private volatile Process gameProcess;
     private volatile boolean busy;
 
     private final Game.Ui gameUi = new Game.Ui() {
-        @Override public void log(String text) { appendLog(text, false); }
+        @Override public void log(String text) {
+            SwingUtilities.invokeLater(() -> statusLabel.setText(text));
+        }
 
         @Override public void progress(int percent, String status) {
             SwingUtilities.invokeLater(() -> {
@@ -39,13 +42,15 @@ public final class LauncherFrame extends JFrame {
             });
         }
 
-        @Override public void gameLog(String line) { appendLog(line, true); }
+        @Override public void gameLog(String line) {
+            // журнал игры пишется движком в ~/.privacraft/logs
+        }
     };
 
     public LauncherFrame() {
-        super("PrivacyCraft — лаунчер Minecraft " + Game.MC_VERSION);
+        super("PCraft");
         cfg = Config.load();
-        profile = Game.PROFILE_FABRIC.equals(cfg.profile) ? Game.PROFILE_FABRIC : Game.PROFILE_VANILLA;
+        profile = Game.isValidProfile(cfg.profile) ? cfg.profile : Game.PROFILE_VANILLA;
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -61,234 +66,203 @@ public final class LauncherFrame extends JFrame {
         }
 
         buildUi();
-        setSize(1020, 762);
-        setMinimumSize(new Dimension(940, 720));
+        nickField.setText(cfg.nickname);
+        String render = System.getenv("PCRAFT_RENDER");
+        if (render != null && !render.isBlank()) {
+            renderToPng(render.trim());
+            return;
+        }
+        setSize(480, 592);
+        setResizable(false);
         setLocationRelativeTo(null);
         setVisible(true);
+        // контент ровно 592 px под строкой заголовка (macOS-версия: окно 480x620)
+        try {
+            int top = getInsets().top;
+            if (top > 0 && getHeight() != 592 + top) setSize(480, 592 + top);
+        } catch (Throwable ignored) {}
 
-        nickField.setText(cfg.nickname);
-        validateNickSilently();
         nickField.requestFocusInWindow();
-        appendLog("Добро пожаловать! Это открытый лаунчер без телеметрии.", false);
-        appendLog("Все файлы качаются только с официальных серверов Mojang и Fabric и проверяются по SHA-1.", false);
-        appendLog("При первом запуске будет скачано около 800–900 МБ (клиент, библиотеки, ресурсы).", false);
         detectJavaAsync();
     }
 
     // ------------------------------------------------------------------ разметка
 
     private void buildUi() {
-        JPanel root = new JPanel(new BorderLayout());
-        root.setBackground(Theme.BG);
-        root.add(new Header(), BorderLayout.NORTH);
-        root.add(buildContent(), BorderLayout.CENTER);
-        root.add(buildFooter(), BorderLayout.SOUTH);
-        setContentPane(root);
-
-        getRootPane().registerKeyboardAction(e -> play(),
-                KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        layers = new JLayeredPane();
+        layers.setLayout(null);
+        main = buildMain();
+        main.setBounds(0, 0, 480, 592);
+        layers.add(main, JLayeredPane.DEFAULT_LAYER);
+        setContentPane(layers);
     }
 
-    private JPanel buildContent() {
-        JPanel content = new JPanel(new BorderLayout(20, 0));
-        content.setBackground(Theme.BG);
-        content.setBorder(new EmptyBorder(20, 24, 12, 24));
+    private JPanel buildMain() {
+        JPanel p = new JPanel(null) {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                g.setColor(Theme.BG);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                // мягкое зелёное свечение вокруг «Играть», как в macOS-версии
+                if (playButton != null && playButton.isVisible()) {
+                    Rectangle b = playButton.getBounds();
+                    Theme.antialias(g);
+                    for (int i = 10; i >= 1; i--) {
+                        g.setColor(Theme.alpha(Theme.ACCENT, Math.max(2, 34 - i * 3)));
+                        int ph = b.height + i * 2;
+                        g.fillRoundRect(b.x - i, b.y - i, b.width + i * 2, ph, ph / 2, ph / 2);
+                    }
+                }
+                g.dispose();
+            }
+        };
 
-        // --- левая колонка: ник, версии, кнопка
-        JPanel left = new JPanel();
-        left.setOpaque(false);
-        left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-        left.setPreferredSize(new Dimension(400, 10));
+        // --- шапка: PCraft / Minecraft + шестерёнка ---
+        JLabel app = new JLabel("PCraft");
+        app.setFont(Theme.font(Font.BOLD, 33));
+        app.setForeground(Theme.TEXT);
+        app.setBounds(28, 36, 220, 32);
+        p.add(app);
 
-        left.add(sectionLabel("Имя игрока"));
-        left.add(Box.createVerticalStrut(8));
+        JLabel sub = new JLabel("Minecraft");
+        sub.setFont(Theme.font(Font.PLAIN, 12));
+        sub.setForeground(new Color(0x7E7E7E));
+        sub.setBounds(28, 72, 200, 15);
+        p.add(sub);
+
+        GearButton gear = new GearButton();
+        gear.setToolTipText("Настройки");
+        gear.addActionListener(e -> new SettingsDialog(this, cfg, this::afterSettings)); // конструктор сам показывает окно
+        gear.setBounds(418, 41, 33, 34);
+        p.add(gear);
+
+        JLabel secNick = section("Имя игрока");
+        secNick.setBounds(28, 117, 220, 14);
+        p.add(secNick);
+
+        nickField = new RoundedField("Steve", Theme.CARD, 12, 16, 10);
         nickField.setFont(Theme.font(Font.PLAIN, 16));
-        nickField.setBackground(Theme.CARD2);
         nickField.setForeground(Theme.TEXT);
         nickField.setCaretColor(Theme.ACCENT);
         nickField.setSelectionColor(new Color(0x3A6B3C));
         nickField.setSelectedTextColor(Theme.TEXT);
-        nickField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.BORDER, 1, true),
-                new EmptyBorder(9, 12, 9, 12)));
-        nickField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        nickField.setPreferredSize(new Dimension(10, 42));
+        nickField.setBounds(28, 141, 422, 40);
         nickField.addActionListener(e -> play());
-        nickField.addFocusListener(new FocusAdapter() {
-            @Override public void focusGained(FocusEvent e) {
-                nickField.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(Theme.ACCENT, 1, true),
-                        new EmptyBorder(9, 12, 9, 12)));
-            }
-            @Override public void focusLost(FocusEvent e) {
-                nickField.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(Theme.BORDER, 1, true),
-                        new EmptyBorder(9, 12, 9, 12)));
-            }
-        });
         nickField.getDocument().addDocumentListener(new SimpleDocListener(() -> {
             cfg.nickname = nickField.getText().trim();
             cfg.save();
-            validateNickSilently();
         }));
-        left.add(nickField);
-        left.add(Box.createVerticalStrut(6));
-        nickHint.setFont(Theme.font(Font.PLAIN, 11));
-        nickHint.setForeground(Theme.MUTED);
-        nickHint.setText("Так вас увидят на сервере · 3–16 символов: A–Z, 0–9, _");
-        left.add(nickHint);
-        left.add(Box.createVerticalStrut(20));
+        p.add(nickField);
 
-        left.add(sectionLabel("Версия игры"));
-        left.add(Box.createVerticalStrut(8));
+        JLabel secVer = section("Версия игры");
+        secVer.setBounds(28, 205, 220, 14);
+        p.add(secVer);
 
-        vanillaCard = new OptionCard(Game.MC_VERSION + " · обычная", "Официальная версия Mojang (release)");
-        vanillaCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        vanillaCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
+        vanillaCard = new OptionCard("", "Официальная версия Mojang (release)", true, null);
         vanillaCard.onClick(() -> selectProfile(Game.PROFILE_VANILLA));
-        left.add(vanillaCard);
-        left.add(Box.createVerticalStrut(10));
+        vanillaCard.onPick(() -> openPicker(Game.PROFILE_VANILLA));
+        vanillaCard.setBounds(28, 233, 422, 59);
+        p.add(vanillaCard);
 
-        fabricCard = new OptionCard(Game.MC_VERSION + " · Fabric", "Загрузчик модов Fabric · папка mods");
-        fabricCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        fabricCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
+        fabricCard = new OptionCard("", "Загрузчик модов Fabric · папка mods", true, null);
         fabricCard.onClick(() -> selectProfile(Game.PROFILE_FABRIC));
-        left.add(fabricCard);
-        left.add(Box.createVerticalStrut(20));
+        fabricCard.onPick(() -> openPicker(Game.PROFILE_FABRIC));
+        fabricCard.setBounds(28, 308, 422, 59);
+        p.add(fabricCard);
+
+        rustCard = new OptionCard("26.3 · Rust", "Нативный Rust-клиент · без Java", false, "Rust • beta");
+        rustCard.onClick(() -> selectProfile(Game.PROFILE_RUST));
+        rustCard.setBounds(28, 383, 422, 59);
+        p.add(rustCard);
 
         playButton = new RoundButton("Играть", true);
-        playButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        playButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
-        playButton.setPreferredSize(new Dimension(10, 54));
         playButton.setFont(Theme.font(Font.BOLD, 17));
         playButton.addActionListener(e -> play());
-        left.add(playButton);
-        left.add(Box.createVerticalStrut(12));
+        playButton.setBounds(28, 480, 422, 49);
+        p.add(playButton);
 
-        progress.setAlignmentX(Component.LEFT_ALIGNMENT);
-        progress.setMaximumSize(new Dimension(Integer.MAX_VALUE, 6));
-        left.add(progress);
-        left.add(Box.createVerticalStrut(8));
-        statusLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        left.add(statusLabel);
-        left.add(Box.createVerticalGlue());
+        progress.setBounds(28, 544, 422, 6);
+        progress.setVisible(false);
+        p.add(progress);
+        statusLabel.setBounds(28, 554, 422, 16);
+        p.add(statusLabel);
+        javaLabel.setBounds(28, 572, 422, 14);
+        p.add(javaLabel);
 
-        JLabel mode = Theme.label("Режим входа: офлайн-ник (серверы с online-mode=false)", 11, Font.PLAIN, Theme.MUTED);
-        mode.setAlignmentX(Component.LEFT_ALIGNMENT);
-        left.add(mode);
-
-        content.add(left, BorderLayout.WEST);
-        content.add(buildLogPanel(), BorderLayout.CENTER);
+        refreshCards();
         selectProfile(profile, false);
-        return content;
+        return p;
     }
 
-    private JPanel buildLogPanel() {
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.setOpaque(false);
-
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        JLabel title = Theme.label("Журнал", 14, Font.BOLD, Theme.TEXT);
-        header.add(title, BorderLayout.WEST);
-
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        tools.setOpaque(false);
-        LinkButton openLogs = new LinkButton("Открыть логи");
-        openLogs.addActionListener(e -> openFolder(Game.LOGS_DIR));
-        LinkButton clear = new LinkButton("Очистить");
-        clear.addActionListener(e -> { logArea.setText(""); appendLog("Журнал очищен.", false); });
-        tools.add(openLogs);
-        tools.add(clear);
-        header.add(tools, BorderLayout.EAST);
-        panel.add(header, BorderLayout.NORTH);
-
-        logArea.setEditable(false);
-        logArea.setBackground(Theme.LOG_BG);
-        logArea.setForeground(Theme.LOG_TEXT);
-        logArea.setFont(Theme.mono(11.5f));
-        logArea.setBorder(new EmptyBorder(12, 14, 12, 10));
-        logArea.setCaretColor(Theme.ACCENT);
-
-        JScrollPane scroll = new JScrollPane(logArea,
-                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER_SOFT, 1, true));
-        scroll.getViewport().setBackground(Theme.LOG_BG);
-        scroll.setBackground(Theme.LOG_BG);
-        scroll.getVerticalScrollBar().setUI(new ThinScrollBarUI());
-        scroll.getVerticalScrollBar().setPreferredSize(new Dimension(10, 10));
-        scroll.getVerticalScrollBar().setUnitIncrement(28);
-        panel.add(scroll, BorderLayout.CENTER);
-        return panel;
+    private void styleCard(JPanel p, OptionCard card) {
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+        card.setPreferredSize(new Dimension(10, 64));
+        p.add(card);
     }
 
-    private JPanel buildFooter() {
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.setBackground(Theme.PANEL);
-        footer.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER_SOFT),
-                new EmptyBorder(8, 16, 8, 20)));
+    private Component strut(int h) { return Box.createVerticalStrut(h); }
 
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
-        left.setOpaque(false);
-        LinkButton settings = new LinkButton("Настройки");
-        settings.addActionListener(e -> new SettingsDialog(this, cfg, this::afterSettings));
-        LinkButton folder = new LinkButton("Папка игры");
-        folder.addActionListener(e -> openFolder(Game.GAME_DIR));
-        LinkButton privacy = new LinkButton("Приватность");
-        privacy.addActionListener(e -> showPrivacy());
-        LinkButton about = new LinkButton("О лаунчере");
-        about.addActionListener(e -> showAbout());
-        left.add(settings);
-        left.add(folder);
-        left.add(privacy);
-        left.add(about);
-        footer.add(left, BorderLayout.WEST);
-
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        right.setOpaque(false);
-        right.add(javaLabel);
-        JLabel version = Theme.label("v" + Game.LAUNCHER_VERSION, 11, Font.PLAIN, new Color(0x6A7385));
-        right.add(version);
-        footer.add(right, BorderLayout.EAST);
-        return footer;
-    }
-
-    private JLabel sectionLabel(String text) {
-        JLabel l = Theme.label(text, 12, Font.BOLD, Theme.MUTED);
+    private JLabel section(String text) {
+        JLabel l = new JLabel(text.toUpperCase(java.util.Locale.ROOT));
+        java.util.Map<java.awt.font.TextAttribute, Object> at = new java.util.HashMap<>();
+        at.put(java.awt.font.TextAttribute.TRACKING, 0.09);
+        l.setFont(Theme.font(Font.BOLD, 12).deriveFont(at));
+        l.setForeground(Theme.MUTED);
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         return l;
     }
 
     // ------------------------------------------------------------------- логика
 
-    private void selectProfile(String p) {
-        selectProfile(p, true);
-    }
+    private void selectProfile(String p) { selectProfile(p, true); }
 
     private void selectProfile(String p, boolean remember) {
-        profile = Game.PROFILE_FABRIC.equals(p) ? Game.PROFILE_FABRIC : Game.PROFILE_VANILLA;
+        profile = Game.isValidProfile(p) ? p : Game.PROFILE_VANILLA;
         if (vanillaCard != null) vanillaCard.setSelected(Game.PROFILE_VANILLA.equals(profile));
         if (fabricCard != null) fabricCard.setSelected(Game.PROFILE_FABRIC.equals(profile));
+        if (rustCard != null) rustCard.setSelected(Game.PROFILE_RUST.equals(profile));
         if (remember) {
             cfg.profile = profile;
             cfg.save();
         }
     }
 
-    private void validateNickSilently() {
-        String n = nickField.getText().trim();
-        if (n.isEmpty()) {
-            nickHint.setForeground(Theme.MUTED);
-            nickHint.setText("Так вас увидят на сервере · 3–16 символов: A–Z, 0–9, _");
-        } else if (!Game.isValidNickname(n)) {
-            nickHint.setForeground(Theme.DANGER);
-            nickHint.setText("Недопустимый ник: 3–16 символов, только A–Z, 0–9 и _");
-        } else {
-            nickHint.setForeground(Theme.MUTED);
-            nickHint.setText("Так вас увидят на сервере · офлайн-режим");
+    /** Подписи карточек под выбранные версии; «выберите версию» — пока пусто. */
+    private void refreshCards() {
+        String v = cfg.vanillaVersion == null ? "" : cfg.vanillaVersion;
+        String fb = cfg.fabricVersion == null ? "" : cfg.fabricVersion;
+        vanillaCard.setTexts((v.isEmpty() ? "выберите версию" : v) + " · обычная",
+                "Официальная версия Mojang (release)");
+        fabricCard.setTexts((fb.isEmpty() ? "выберите версию" : fb) + " · Fabric",
+                "Загрузчик модов Fabric · папка mods");
+    }
+
+    /** Оверлей выбора версии для профиля. */
+    private void openPicker(String profileId) {
+        if (busy || overlay != null) return;
+        boolean fab = Game.PROFILE_FABRIC.equals(profileId);
+        String current = fab ? cfg.fabricVersion : cfg.vanillaVersion;
+        overlay = new VersionOverlay(fab, current == null ? "" : current, v -> {
+            if (v == null || v.isBlank()) return;
+            if (fab) cfg.fabricVersion = v; else cfg.vanillaVersion = v;
+            cfg.save();
+            refreshCards();
+            statusLabel.setText("Выбрана версия " + v + (fab ? " (Fabric)" : "") + ".");
+            hidePicker();
+        }, this::hidePicker);
+        overlay.setBounds(0, 0, layers.getWidth(), layers.getHeight());
+        layers.add(overlay, JLayeredPane.PALETTE_LAYER);
+        layers.moveToFront(overlay);
+        overlay.revalidate();
+        overlay.repaint();
+    }
+
+    private void hidePicker() {
+        if (overlay != null) {
+            layers.remove(overlay);
+            overlay = null;
+            main.repaint();
         }
     }
 
@@ -302,6 +276,15 @@ public final class LauncherFrame extends JFrame {
             nickField.requestFocusInWindow();
             return;
         }
+        // Версия скачивается только после выбора: не выбрана — открываем каталог.
+        if (!Game.PROFILE_RUST.equals(profile)) {
+            String v = Game.PROFILE_FABRIC.equals(profile) ? cfg.fabricVersion : cfg.vanillaVersion;
+            if (v == null || v.isBlank()) {
+                openPicker(profile);
+                return;
+            }
+        }
+        Game.MC_VERSION = Game.PROFILE_FABRIC.equals(profile) ? cfg.fabricVersion : cfg.vanillaVersion;
         cfg.nickname = nick;
         cfg.profile = profile;
         cfg.save();
@@ -309,13 +292,19 @@ public final class LauncherFrame extends JFrame {
         busy = true;
         setControlsEnabled(false);
         progress.setValue(0);
-        logArea.setText("");
-        appendLog("=== Запуск " + Game.profileName(profile) + " · игрок " + nick + " ===", false);
+        statusLabel.setText("Подготовка…");
 
         new Thread(() -> {
             try {
-                Game.Plan plan = Game.prepare(profile, cfg, gameUi);
-                Process p = Game.launch(plan, gameUi);
+                Process p;
+                if (Game.PROFILE_RUST.equals(profile)) {
+                    Horizon.prepare(gameUi, cfg);
+                    p = Horizon.launch(nick);
+                    pumpNative(p);
+                } else {
+                    Game.Plan plan = Game.prepare(profile, cfg, gameUi);
+                    p = Game.launch(plan, gameUi);
+                }
                 gameProcess = p;
 
                 SwingUtilities.invokeLater(() -> {
@@ -331,10 +320,6 @@ public final class LauncherFrame extends JFrame {
                     setControlsEnabled(true);
                     progress.setValue(0);
                     statusLabel.setText(code == 0 ? "Игра закрыта" : "Игра завершилась с кодом " + code);
-                    appendLog("=== Игра завершилась (код " + code + ") ===", false);
-                    if (code != 0) {
-                        appendLog("Если игра не запустилась, посмотрите подробности в ~/.privacraft/logs", false);
-                    }
                 });
             } catch (Exception ex) {
                 String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
@@ -343,9 +328,7 @@ public final class LauncherFrame extends JFrame {
                     setControlsEnabled(true);
                     progress.setValue(0);
                     statusLabel.setText("Ошибка запуска");
-                    appendLog("ОШИБКА: " + msg, false);
-                    Dialogs.error(LauncherFrame.this, "Не удалось запустить игру",
-                            msg + "\n\nПодробный журнал: ~/.privacraft/logs");
+                    Dialogs.error(LauncherFrame.this, "Не удалось запустить игру", msg);
                 });
             }
         }, "launch").start();
@@ -353,14 +336,29 @@ public final class LauncherFrame extends JFrame {
 
     private void setControlsEnabled(boolean enabled) {
         playButton.setEnabled(enabled);
-        playButton.setText(enabled ? "Играть" : "Запуск…");
+        playButton.setText(enabled ? "Играть" : "Подождите…");
         vanillaCard.setEnabled(enabled);
         fabricCard.setEnabled(enabled);
+        rustCard.setEnabled(enabled);
         nickField.setEnabled(enabled);
+        progress.setVisible(!enabled);
+    }
+
+    /** Вывод нативного клиента (Horizon) — чтобы процесс не заблокировал вывод. */
+    private void pumpNative(Process p) {
+        Thread t = new Thread(() -> {
+            try (var rd = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = rd.readLine()) != null) gameUi.gameLog(line);
+            } catch (Exception ignored) {}
+        }, "horizon-log");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void afterSettings() {
-        appendLog("Настройки сохранены.", false);
+        statusLabel.setText("Настройки сохранены.");
         detectJavaAsync();
     }
 
@@ -370,96 +368,86 @@ public final class LauncherFrame extends JFrame {
             SwingUtilities.invokeLater(() -> {
                 if (f == null) {
                     javaLabel.setForeground(Theme.DANGER);
-                    javaLabel.setText("Java 21 не найдена");
-                    javaLabel.setToolTipText("Установите Temurin 21 с adoptium.net или укажите путь в настройках");
+                    javaLabel.setText("Java 21 не найдена — установите Temurin 21 (adoptium.net)");
                 } else {
                     javaLabel.setForeground(Theme.MUTED);
-                    javaLabel.setText("Java " + f.version);
-                    javaLabel.setToolTipText(f.path);
+                    javaLabel.setText(" ");
+                    javaLabel.setToolTipText("Java " + f.version + " — " + f.path);
                 }
             });
         }, "java-detect").start();
     }
 
-    private void appendLog(String text, boolean game) {
-        SwingUtilities.invokeLater(() -> {
-            StyledDocument doc = logArea.getStyledDocument();
-            String line = game ? text : "[" + time() + "] " + text;
-            SimpleAttributeSet st = new SimpleAttributeSet();
-            StyleConstants.setForeground(st, lineColor(line, game));
-            if (line.startsWith("===")) StyleConstants.setBold(st, true);
-            try {
-                doc.insertString(doc.getLength(), line + "\n", st);
-            } catch (Exception ignored) {}
-            if (doc.getLength() > 300_000) {
-                try {
-                    doc.remove(0, 150_000);
-                } catch (Exception ignored) {}
-            }
-            logArea.setCaretPosition(doc.getLength());
-        });
-    }
-
-    /** Цвет строки журнала: ошибки — красным, предупреждения — янтарным, шапки — акцентом. */
-    private static Color lineColor(String line, boolean game) {
-        if (line.startsWith("===")) return Theme.LOG_ACCENT;
-        if (!game) return Theme.LOG_MUTED;
-        if (line.contains("ERROR") || line.contains("FATAL")) return Theme.DANGER;
-        if (line.contains("WARN")) return Theme.WARN;
-        return Theme.LOG_TEXT;
-    }
-
-    private static String time() {
-        return new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date());
-    }
-
-    private void openFolder(java.nio.file.Path path) {
-        try {
-            Files.createDirectories(path);
-            Desktop.getDesktop().open(path.toFile());
-        } catch (Exception e) {
-            Dialogs.error(this, "Папка", "Не удалось открыть папку:\n" + path);
-        }
-    }
-
     private void onClose() {
         if (gameProcess != null && gameProcess.isAlive()) {
             boolean ok = Dialogs.confirm(this, "Закрыть лаунчер?",
-                    "Игра всё ещё работает.\n\nЗакрыть лаунчер? Игра продолжит работать, но лаунчер больше не будет получать её журнал.");
+                    "Игра всё ещё работает.\n\nЗакрыть лаунчер? Игра продолжит работать.");
             if (!ok) return;
         }
         dispose();
         System.exit(0);
     }
 
-    private void showPrivacy() {
-        Dialogs.info(this, "Приватность",
-                "Лаунчер обращается только к официальным серверам и только обычными HTTPS-запросами:\n\n"
-                        + "• piston-meta.mojang.com — описание версии 1.21.1\n"
-                        + "• piston-data.mojang.com, libraries.minecraft.net — клиент и библиотеки\n"
-                        + "• resources.download.minecraft.net — ресурсы игры\n"
-                        + "• meta.fabricmc.net, maven.fabricmc.net — только для профиля Fabric\n"
-                        + "• api.adoptium.net — только если вы сами решите скачать Java\n\n"
-                        + "Все скачанные файлы сверяются по SHA-1 из этих же официальных манифестов.\n\n"
-                        + "Лаунчер не отправляет никакой статистики, не содержит рекламы, не читает ваши файлы "
-                        + "за пределами ~/.privacraft и не требует аккаунта: вход по нику (офлайн-режим).\n\n"
-                        + "Подходит для серверов с online-mode=false, например Aternos с включённым "
-                        + "«Пиратским режимом». Для серверов с online-mode=true нужен лицензионный вход Microsoft, "
-                        + "которого здесь нет.");
+    private static Image loadImage(String res) {
+        try (InputStream in = LauncherFrame.class.getResourceAsStream(res)) {
+            return in == null ? null : javax.imageio.ImageIO.read(in);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
-    private void showAbout() {
-        Dialogs.info(this, "О лаунчере",
-                "PrivacyCraft " + Game.LAUNCHER_VERSION + "\n"
-                        + "Открытый лаунчер для Minecraft " + Game.MC_VERSION + " и " + Game.MC_VERSION + " Fabric.\n\n"
-                        + "Собран на Java, без сторонних сервисов и телеметрии.\n"
-                        + "Игровые файлы принадлежат Mojang/Microsoft и FabricMC.\n"
-                        + "Лаунчер не связан с Mojang, Microsoft, Aternos или Legacy Launcher.\n\n"
-                        + "Данные хранятся в ~/.privacraft\n"
-                        + "Играть в офлайн-режиме можно только там, где это разрешает владелец сервера.");
+    /** Оффскрин-рендер окна в PNG (тесты верстки без показа окна): PCRAFT_RENDER=/path/out.png */
+    private void renderToPng(String path) {
+        try {
+            layers.setSize(480, 588);
+            layers.setBounds(0, 0, 480, 588);
+            main.setBounds(0, 0, 480, 592);
+            layoutAll(layers);
+            for (Component c : main.getComponents()) if (c instanceof OptionCard o) o.snap();
+            if (System.getenv("PCRAFT_RENDER_OVERLAY") != null) {
+                openPicker(Game.PROFILE_VANILLA);
+                overlay.setBounds(0, 0, 480, 592);
+                layoutAll(overlay);
+            }
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
+                    480, 592, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            String w = System.getenv("PCRAFT_RENDER_WAIT");
+            try { Thread.sleep(w == null ? 0 : Math.max(0, Long.parseLong(w))); } catch (Exception ignored) {}
+            if (overlay != null) { overlay.renderRefresh(); layoutAll(overlay); }
+            Graphics2D g = img.createGraphics();
+            main.paint(g);
+            if (overlay != null) overlay.paint(g);
+            g.dispose();
+            javax.imageio.ImageIO.write(img, "png", new java.io.File(path));
+            System.out.println("RENDER_OK " + path);
+        } catch (Exception e) {
+            System.err.println("RENDER_FAIL " + e);
+        }
+        System.exit(0);
     }
 
-    /** Тёмное текстовое поле в стиле лаунчера. */
+    /** Рекурсивная раскладка дерева без peer (нужна для оффскрин-рендера). */
+    private static void layoutAll(Component c) {
+        if (c instanceof Container cont) {
+            cont.doLayout();
+            for (Component ch : cont.getComponents()) layoutAll(ch);
+        }
+    }
+
+    // ------------------------------------------------------------------ мелочи
+
+    /** Слушатель изменений текстового поля. */
+    static final class SimpleDocListener implements javax.swing.event.DocumentListener {
+        private final Runnable onChange;
+
+        SimpleDocListener(Runnable onChange) { this.onChange = onChange; }
+
+        @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { onChange.run(); }
+        @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { onChange.run(); }
+        @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { onChange.run(); }
+    }
+
+    /** Тёмное текстовое поле в стиле лаунчера (используется и в настройках). */
     static JTextField textField(String initial) {
         JTextField f = new JTextField(initial == null ? "" : initial);
         f.setFont(Theme.font(Font.PLAIN, 13));
@@ -474,114 +462,44 @@ public final class LauncherFrame extends JFrame {
         return f;
     }
 
-    static Image loadImage(String resource) {
-        try (InputStream in = LauncherFrame.class.getResourceAsStream(resource)) {
-            if (in == null) return null;
-            byte[] data = in.readAllBytes();
-            return new ImageIcon(data).getImage();
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** Слушатель изменений текста без лишнего кода. */
-    static final class SimpleDocListener implements javax.swing.event.DocumentListener {
-        private final Runnable onChange;
-
-        SimpleDocListener(Runnable onChange) { this.onChange = onChange; }
-
-        @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { onChange.run(); }
-        @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { onChange.run(); }
-        @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { onChange.run(); }
-    }
-
-    // -------------------------------------------------------------------- шапка
-
-    private final class Header extends JComponent {
-        private final Image logo = loadImage("/privacraft/icon.png");
-        private float pulse;
-        private final javax.swing.Timer pulseTimer = new javax.swing.Timer(50, e -> {
-            pulse += 0.07f;
-            if (pulse > Math.PI * 2) pulse -= Math.PI * 2;
-            repaint();
-        });
-
-        Header() {
-            setPreferredSize(new Dimension(10, 96));
-            pulseTimer.start();
+    /** Кнопка-шестерёнка в шапке (как на macOS). */
+    private static final class GearButton extends JButton {
+        GearButton() {
+            setPreferredSize(new Dimension(33, 33));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setContentAreaFilled(false);
+            setFocusPainted(false);
+            setBorderPainted(false);
         }
 
-        @Override
-        public void paintComponent(Graphics g0) {
+        @Override protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Theme.antialias(g);
             int w = getWidth(), h = getHeight();
-
-            g.setPaint(new GradientPaint(0, 0, Theme.PANEL, 0, h, Theme.BG));
-            g.fillRect(0, 0, w, h);
-
-            // мягкие зелёные свечения по краям
-            g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.92f, -30f), 300f,
-                    new float[]{0f, 1f},
-                    new Color[]{Theme.alpha(Theme.ACCENT, 36), Theme.alpha(Theme.ACCENT, 0)}));
-            g.fillRect(0, 0, w, h);
-            g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(-40f, h + 20f), 260f,
-                    new float[]{0f, 1f},
-                    new Color[]{Theme.alpha(Theme.ACCENT, 24), Theme.alpha(Theme.ACCENT, 0)}));
-            g.fillRect(0, 0, w, h);
-
-            // логотип со свечением и тонким акцентным кольцом
-            int s = 56, lx = 26, ly = (h - s) / 2 - 2;
-            int glow = s / 3;
-            g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(lx + s / 2f, ly + s / 2f), s * 1.15f,
-                    new float[]{0f, 1f},
-                    new Color[]{Theme.alpha(Theme.ACCENT, 44), Theme.alpha(Theme.ACCENT, 0)}));
-            g.fillOval(lx - glow, ly - glow, s + glow * 2, s + glow * 2);
-            java.awt.Shape oldClip = g.getClip();
-            g.setClip(new java.awt.geom.RoundRectangle2D.Double(lx, ly, s, s, 18, 18));
-            if (logo != null) {
-                g.drawImage(logo, lx, ly, s, s, null);
-            } else {
-                g.setColor(new Color(0x1F3A22));
-                g.fillRoundRect(lx, ly, s, s, 18, 18);
-                g.setColor(Theme.ACCENT);
-                g.setFont(Theme.font(Font.BOLD, 22));
-                g.drawString("PC", lx + 11, ly + 36);
+            g.setColor(new Color(0x5D5D5D));
+            g.fillOval(0, 0, w - 1, h - 1);
+            g.setColor(new Color(0xB1B1B1));
+            double cx = w / 2.0, cy = h / 2.0, ro = 7.5, ri = 5.7;
+            java.awt.geom.Path2D.Double gear = new java.awt.geom.Path2D.Double();
+            int teeth = 8;
+            for (int i = 0; i < teeth; i++) {
+                double step = Math.PI * 2 / teeth;
+                double t0 = i * step, t1 = (i + 1) * step;
+                double mid = (t0 + t1) / 2;
+                double x0 = cx + Math.cos(t0) * ri, y0 = cy + Math.sin(t0) * ri;
+                double x1 = cx + Math.cos(t0) * ro, y1 = cy + Math.sin(t0) * ro;
+                double x2 = cx + Math.cos(t1) * ro, y2 = cy + Math.sin(t1) * ro;
+                double x3 = cx + Math.cos(t1) * ri, y3 = cy + Math.sin(t1) * ri;
+                gear.moveTo(x0, y0);
+                gear.lineTo(x1, y1);
+                gear.quadTo(cx + Math.cos(mid) * (ro + 1.3), cy + Math.sin(mid) * (ro + 1.3), x2, y2);
+                gear.lineTo(x3, y3);
+                gear.closePath();
             }
-            g.setClip(oldClip);
-            g.setColor(Theme.alpha(Theme.ACCENT, 90));
-            g.drawRoundRect(lx, ly, s, s, 18, 18);
-
-            g.setColor(Theme.TEXT);
-            g.setFont(Theme.fontDisplay(26));
-            g.drawString("PrivacyCraft", lx + s + 18, ly + 26);
-
-            g.setColor(Theme.MUTED);
-            g.setFont(Theme.fontMedium(12));
-            g.drawString("Minecraft " + Game.MC_VERSION + "  ·  " + Game.MC_VERSION
-                    + " Fabric  ·  без телеметрии и рекламы", lx + s + 19, ly + 46);
-
-            // правый бейдж с пульсирующей точкой
-            String badge = "офлайн · открытый код";
-            g.setFont(Theme.fontMedium(11));
-            FontMetrics fm = g.getFontMetrics();
-            int bw = fm.stringWidth(badge) + 26, bh = 24;
-            int bx = w - bw - 26, by = (h - bh) / 2;
-            g.setColor(new Color(0x16261A));
-            g.fillRoundRect(bx, by, bw, bh, bh, bh);
-            g.setColor(Theme.alpha(Theme.ACCENT, 70));
-            g.drawRoundRect(bx, by, bw, bh, bh, bh);
-            int dotR = 2 + Math.round((float) Math.abs(Math.sin(pulse)));
-            g.setColor(Theme.ACCENT);
-            g.fillOval(bx + 10 - dotR, by + bh / 2 - dotR, dotR * 2, dotR * 2);
-            g.setColor(new Color(0x9FD8A0));
-            g.drawString(badge, bx + 19, by + bh / 2 + fm.getAscent() / 2 - 2);
-
-            // акцентная линия снизу: тает к краям
-            g.setPaint(new GradientPaint(0, h - 2, Theme.alpha(Theme.ACCENT, 0),
-                    w * 0.45f, h - 2, Theme.alpha(Theme.ACCENT, 130), true));
-            g.fillRect(0, h - 2, w, 2);
-
+            g.fill(gear);
+            g.fill(new java.awt.geom.Ellipse2D.Double(cx - ri, cy - ri, ri * 2, ri * 2));
+            g.setColor(Theme.BG);
+            g.fill(new java.awt.geom.Ellipse2D.Double(cx - 3.6, cy - 3.6, 7.2, 7.2));
             g.dispose();
         }
     }

@@ -12,7 +12,7 @@ The download & launch engine is written in Java and runs headlessly inside the a
 
 ## Features
 
-- 🪟 **Liquid Glass UI** — native macOS 27 glass materials, no telemetry, no ads, no logos on screen
+- 🪟 **Liquid Glass UI on macOS, native flat UI on Windows** — the same design, no telemetry, no ads, no logos on screen
 - 🌍 **RU / EN / ES localization** — switch in Settings → Language
 - 🎮 **Vanilla & Fabric** profiles for Minecraft 1.21.1
 - 🦀 **Rust edition 26.3** — a native client, zero Java in the game; sounds, textures and the world generator work out of the box
@@ -27,14 +27,25 @@ The download & launch engine is written in Java and runs headlessly inside the a
 | | |
 |---|---|
 | macOS | 27.0 or newer (Apple Silicon) |
-| Java | 21+ for 1.21.1; **not required for the Rust edition** (engine itself compiles for Java 17+) |
+| Windows | 10/11, x64 or ARM64 — Java 21+ required ([Adoptium](https://adoptium.net)) |
+| Java | 21+ for 1.21.1; **not required for the Rust edition on macOS** (engine itself compiles for Java 17+) |
 | Disk | ~1 GB for game files on first run |
 
 ## Install
 
-1. Grab `PCraft-2.3.0-mac.zip` from [Releases](../../releases).
+**macOS**
+
+1. Grab `PCraft-2.4.0-mac.zip` from [Releases](../../releases).
 2. Unzip and drag **PCraft.app** into **/Applications**.
 3. Enter your nickname, pick a version, hit **Play**.
+
+**Windows**
+
+1. Grab `PCraft-2.4.0-win.zip` from [Releases](../../releases) and unzip it anywhere.
+2. Install Java 21+ ([Adoptium](https://adoptium.net), Temurin 21 or newer) — the launcher finds it automatically; `PCraft.bat` will show a hint if Java is missing.
+3. Run **PCraft.bat**. Enter your nickname, pick a version, hit **Play**.
+
+> The same UI as on macOS, just without the glass transparency. All data lives in `%USERPROFILE%\.privacraft`; the vanilla `.minecraft` folder is never touched. Logs: `%USERPROFILE%\.privacraft\logs`.
 
 > The app is not code-signed. It is built locally from open sources, so macOS will run it without prompts as long as you don't re-download it through a browser quarantine.
 
@@ -120,13 +131,13 @@ PCraft — [MIT](LICENSE). The bundled Horizon Rust client — [GNU LGPL-3.0-or-
 <a name="русский"></a>
 ## Русский
 
-**PCraft** — нативный macOS-лаунчер Minecraft: 1.21.1 (обычная и Fabric) и 26.3 на нативном Rust-клиенте — для Rust-версии Java не нужна вообще. Интерфейс — настоящее системное стекло (Liquid Glass). Без телеметрии, рекламы и аккаунтов: офлайн-ник, все файлы качаются только с официальных серверов Mojang/Fabric и проверяются по SHA-1. Языки: русский, английский, испанский — переключаются в Настройках.
+**PCraft** — лаунчер Minecraft для macOS и Windows: 1.21.1 (обычная и Fabric) и 26.3 на нативном Rust-клиенте — для Rust-версии на Mac Java не нужна вообще. На Mac интерфейс — настоящее системное стекло (Liquid Glass), на Windows — тот же дизайн без прозрачности. Без телеметрии, рекламы и аккаунтов: офлайн-ник, все файлы качаются только с официальных серверов Mojang/Fabric и проверяются по SHA-1. Языки: русский, английский, испанский — переключаются в Настройках.
 
-Установка: скачайте `PCraft-2.3.0-mac.zip` из [Releases](../../releases), перетащите **PCraft.app** в /Applications, Java 21+ нужна только для 1.21.1; Rust-версия (Horizon, LGPL-3.0) работает без Java. Все данные — в `~/.privacraft`, ванильная папка `.minecraft` не трогается.
+Установка: скачайте `PCraft-2.4.0-mac.zip` (Mac) или `PCraft-2.4.0-win.zip` (Windows, нужен Java 21+ с [adoptium.net](https://adoptium.net), запуск — **PCraft.bat**) из [Releases](../../releases); на Mac перетащите **PCraft.app** в /Applications, Java 21+ нужна только для 1.21.1; Rust-версия (Horizon, LGPL-3.0) на Mac работает без Java. Все данные — в `~/.privacraft` (в Windows — `%USERPROFILE%\.privacraft`), ванильная папка `.minecraft` не трогается.
 
 <a name="español"></a>
 ## Español
 
-**PCraft** es un launcher nativo de Minecraft (1.21.1: estándar y Fabric, más 26.3 en Rust — cliente nativo, sin Java) para macOS con interfaz de cristal líquido (Liquid Glass). Sin telemetría, sin anuncios, sin cuentas: apodo sin conexión, todos los archivos se descargan solo de los servidores oficiales de Mojang/Fabric y se verifican con SHA-1. Idiomas: ruso, inglés y español, se cambian en Ajustes.
+**PCraft** es un launcher de Minecraft (1.21.1: estándar y Fabric, más 26.3 en Rust — cliente nativo, sin Java en Mac) para macOS y Windows; en Mac, con interfaz de cristal líquido (Liquid Glass), en Windows el mismo diseño sin transparencia. Sin telemetría, sin anuncios, sin cuentas: apodo sin conexión, todos los archivos se descargan solo de los servidores oficiales de Mojang/Fabric y se verifican con SHA-1. Idiomas: ruso, inglés y español, se cambian en Ajustes.
 
-Instalación: descarga `PCraft-2.3.0-mac.zip` en [Releases](../../releases), arrastra **PCraft.app** a /Applications; se necesita Java 21+ solo para 1.21.1; la versión Rust (Horizon, LGPL-3.0) funciona sin Java. Todos los datos viven en `~/.privacraft`.
+Instalación: descarga `PCraft-2.4.0-mac.zip` o `PCraft-2.4.0-win.zip` (Windows necesita Java 21+, ejecuta **PCraft.bat**) en [Releases](../../releases), arrastra **PCraft.app** a /Applications; se necesita Java 21+ solo para 1.21.1; la versión Rust (Horizon, LGPL-3.0) funciona sin Java en Mac. Todos los datos viven en `~/.privacraft`.

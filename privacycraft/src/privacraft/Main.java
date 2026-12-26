@@ -44,6 +44,11 @@ public final class Main {
             headless(args.length > 1 ? args[1] : Game.PROFILE_FABRIC);
             return;
         }
+        if (System.getenv("PCRAFT_RENDER") != null) {
+            // Оффскрин-рендер окна в PNG: без показа окна и без EDT-очереди.
+            new LauncherFrame();
+            return;
+        }
         SwingUtilities.invokeLater(() -> {
             try {
                 UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());

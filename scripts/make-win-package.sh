@@ -31,7 +31,16 @@ echo "== 3/5 facts-архив из macOS-комплекта =="
 FACTS="pcraft-swift/engine/horizon/horizon-facts-26.3.zip"
 echo "$FACTS_SHA  $FACTS" | shasum -a 256 -c -
 
-echo "== 4/5 Сборка пакета =="
+echo "== 4/5 PCraft.exe (нативный лаунчер) ==" 
+CC="x86_64-w64-mingw32-gcc"; RC="x86_64-w64-mingw32-windres"
+command -v "$CC" >/dev/null || { echo "Нет $CC — brew install mingw-w64"; exit 1; }
+LDIR="scripts/win-launcher"
+[ -f "$LDIR/icon.ico" ] || { echo "Нет $LDIR/icon.ico — сгенерируйте PngToIco"; exit 1; }
+( cd "$LDIR" && "$RC" pcraft.rc -O coff -o pcraft.res &&
+  "$CC" -O2 -municode -mwindows -finput-charset=UTF-8 PCraft.c pcraft.res -o PCraft.exe \
+    -lshell32 -lshlwapi -ladvapi32 -luser32 )
+
+echo "== 5/5 Сборка пакета =="
 WORK=$(mktemp -d /tmp/pcraft-win-pkg.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
 DIST="$WORK/PCraft"
@@ -47,10 +56,11 @@ cp "$WORK/hz/horizon-windows-x64/horizon-prepare.exe" "$DIST/horizon/"
 cp "$WORK/hz/horizon-windows-x64/research-lock.json" "$DIST/horizon/"
 cp "$WORK/hz/horizon-windows-x64/dxcompiler.dll" "$DIST/horizon/"
 cp "$FACTS" "$DIST/horizon/"
+cp "$LDIR/PCraft.exe" "$DIST/PCraft.exe"
 cp scripts/PCraft.bat "$DIST/PCraft.bat"
 cp scripts/win-README.txt "$DIST/README.txt"
 
-echo "== 5/5 Архив =="
+echo "== 6/6 Архив =="
 OUT="/tmp/PCraft-$VER-win.zip"
 rm -f "$OUT"
 ( cd "$WORK" && zip -rq "$OUT" PCraft )

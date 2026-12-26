@@ -3,6 +3,11 @@ privacycraft/release/
 *.zip
 .DS_Store
 
+# windows exe build artifacts
+scripts/win-launcher/PCraft.exe
+scripts/win-launcher/pcraft.res
+scripts/win-launcher/icon.ico
+
 # tooling state (plugin logs)
 .tokemy/
 

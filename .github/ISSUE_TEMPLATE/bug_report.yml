@@ -1,0 +1,86 @@
+name: 🐛 Bug report / Отчёт об ошибке
+description: Something broken? / Что-то сломалось?
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in the form — English or Russian, either is fine.
+        ---
+        Спасибо за отчёт! Заполните форму — можно на русском или на английском.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / Что случилось?
+      description: Also tell us what you expected to happen. / Опишите, что произошло и что ожидалось.
+      placeholder: |
+        Clicked "Играть", the launcher said …
+      validations:
+        required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Шаги воспроизведения
+      placeholder: |
+        1. Open Settings
+        2. Choose …
+        3. Press Play
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS / Операционная система
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows x64
+        - Windows ARM64
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Game profile / Игровой профиль
+      options:
+        - Horizon (Rust)
+        - Vanilla
+        - Fabric
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version / Версия лаунчера
+      placeholder: "2.4.0"
+    validations:
+      required: true
+  - type: input
+    id: java
+    attributes:
+      label: Java version (Windows only) / Версия Java (только Windows)
+      description: "java -version output, if you have Java installed / вывод `java -version`, если Java установлена"
+      placeholder: "openjdk 21.0.5"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Логи
+      description: |
+        macOS: `~/.privacraft/logs/latest.log` · Windows: `%USERPROFILE%\.privacraft\logs\latest.log`
+        Paste the tail (last ~50 lines) or attach the file. / Вставьте последние строки или прикрепите файл.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else? / Что-то ещё?
+      description: Screenshots help a lot. / Скриншоты очень помогают.
+    validations:
+      required: false

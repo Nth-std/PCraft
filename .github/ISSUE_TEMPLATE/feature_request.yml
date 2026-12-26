@@ -1,0 +1,32 @@
+name: ✨ Feature request / Пожелание
+description: Idea for PCraft / Идея для PCraft
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us your idea — English or Russian. / Расскажите об идее — можно на русском.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem / Проблема
+      description: What does PCraft not do today that you need? / Чего не хватает PCraft?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution / Предложение
+      description: How should it work in your opinion? / Как это должно работать?
+    validations:
+      required: true
+  - type: checkboxes
+    id: affinity
+    attributes:
+      label: Fit check / Соответствие проекту
+      description: PCraft is offline-first and telemetry-free. / PCraft работает без аккаунтов и телеметрии.
+      options:
+        - label: This feature can be used fully offline / Эту функцию можно использовать полностью офлайн
+          required: false
